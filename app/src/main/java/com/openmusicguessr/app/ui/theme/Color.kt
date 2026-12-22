@@ -1,0 +1,17 @@
+package com.openmusicguessr.app.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+val NeonMagenta = Color(0xFFFF2E93)
+val ElectricCyan = Color(0xFF00E5FF)
+val WarmGold = Color(0xFFFFD166)
+val Obsidian = Color(0xFF0B0A16)
+val ElevatedIndigo = Color(0xFF16142A)
+val OffWhite = Color(0xFFF7F5FF)
+val MutedLavender = Color(0xFF9C97BD)
+val LightLavender = Color(0xFFF9F7FF)
+val LightSurface = Color(0xFFFFFFFF)
+val LightOutline = Color(0xFFD7D2EC)
+val SuccessGreen = Color(0xFF3DDC97)
+val ErrorRed = Color(0xFFFF5370)
+val Amber = Color(0xFFFFB020)

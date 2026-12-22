@@ -1,0 +1,401 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Open Music Guessr</string>
+
+    <!-- Generic actions -->
+    <string name="action_back">Back</string>
+    <string name="action_next">Next</string>
+    <string name="action_skip">Skip</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_close">Close</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_share">Share</string>
+    <string name="action_ok">OK</string>
+    <string name="action_configure">Configure</string>
+    <string name="status_loading">Loading…</string>
+    <string name="status_error">Something went wrong</string>
+    <string name="status_unknown">Unknown</string>
+    <string name="not_configured">Not configured</string>
+    <string name="copied_to_clipboard">Copied to clipboard</string>
+    <string name="permission_required">Permission required</string>
+    <string name="open_app_settings">Open app settings</string>
+    <string name="grant_permission">Grant permission</string>
+    <string name="version_format">Version %1$s (%2$d)</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_scan">Scan QR code</string>
+    <string name="cd_torch">Toggle flashlight</string>
+    <string name="cd_play">Play</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_reveal">Reveal solution</string>
+    <string name="cd_next">Next card</string>
+    <string name="cd_history">Round history</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_language_title">Choose your language</string>
+    <string name="onboarding_language_subtitle">You can change this later in the settings.</string>
+    <string name="language_system">System language</string>
+    <string name="language_de">Deutsch</string>
+    <string name="language_en">English</string>
+    <string name="onboarding_source_title">Connect your music</string>
+    <string name="onboarding_source_subtitle">Pick the library Open Music Guessr should play from. No Spotify account needed.</string>
+    <string name="onboarding_configure_now">Configure now</string>
+    <string name="onboarding_skip_later">Skip for now</string>
+    <string name="onboarding_tutorial_title">DJ in three steps</string>
+    <string name="onboarding_tutorial_step1">Scan the QR code on a Hitster card with the camera.</string>
+    <string name="onboarding_tutorial_step2">Flip the phone face-down or wait for the countdown — no peeking!</string>
+    <string name="onboarding_tutorial_step3">Place the card on the timeline, then reveal the solution when the round is over.</string>
+    <string name="onboarding_tutorial_watch_warning">Smartwatch showing “Now Playing”? Open Music Guessr hides all track details until you reveal them.</string>
+    <string name="onboarding_start_playing">Start playing</string>
+    <string name="onboarding_progress">Step %1$d of %2$d</string>
+
+    <!-- Home -->
+    <string name="home_title">Open Music Guessr</string>
+    <string name="home_tagline">Your music. Your cards. No spoilers.</string>
+    <string name="home_scan_qr">Scan QR code</string>
+    <string name="home_source_connected">%1$s · Connected</string>
+    <string name="home_source_songs">%1$s · %2$d songs</string>
+    <string name="home_source_offline">%1$s · Offline</string>
+    <string name="home_vpn_off">VPN off</string>
+    <string name="home_vpn_direct">LAN direct</string>
+    <string name="home_vpn_active">VPN active</string>
+    <string name="home_vpn_error">VPN error</string>
+    <string name="home_trigger_mode">Trigger mode</string>
+    <string name="trigger_gyro">Flip</string>
+    <string name="trigger_gyro_desc">Flip the phone face-down to start the music.</string>
+    <string name="trigger_countdown">3·2·1</string>
+    <string name="trigger_countdown_desc">A short countdown starts the music.</string>
+    <string name="trigger_instant">Instant</string>
+    <string name="trigger_instant_desc">The music starts as soon as the card is resolved.</string>
+    <string name="home_duration_mode">Playback length</string>
+    <string name="duration_full">Full track</string>
+    <string name="duration_30">30 s</string>
+    <string name="duration_45">45 s</string>
+    <string name="duration_60">60 s</string>
+    <string name="home_game_rules">Game rules</string>
+    <string name="home_history">Round history</string>
+    <string name="home_edition_check">Check edition</string>
+    <string name="home_edition_check_rock">Check Hitster Rock (%1$d)</string>
+    <string name="rules_title">Hitster game modes</string>
+    <string name="rules_original_title">Original</string>
+    <string name="rules_original_body">Place each card in the correct year on your timeline. First player with ten cards wins.</string>
+    <string name="rules_pro_title">Pro</string>
+    <string name="rules_pro_body">Every player builds a timeline. Correct placements score a point; wrong ones cost a card.</string>
+    <string name="rules_expert_title">Expert</string>
+    <string name="rules_expert_body">No year hints, shorter clips and a single timeline for the whole group.</string>
+    <string name="rules_coop_title">Cooperative</string>
+    <string name="rules_coop_body">Everyone builds one timeline together. A wrong placement ends the round.</string>
+
+    <!-- Sources -->
+    <string name="source_local">Local music</string>
+    <string name="source_jellyfin">Jellyfin</string>
+    <string name="source_navidrome">Navidrome</string>
+    <string name="sources_title">Music sources</string>
+    <string name="sources_active">Active source</string>
+    <string name="sources_active_desc">Cards are matched against this library first.</string>
+    <string name="sources_fallback">Fallback sources</string>
+    <string name="sources_fallback_desc">Tried in order when the active source is unavailable.</string>
+    <string name="sources_status">Status</string>
+    <string name="sources_connected">Connected</string>
+    <string name="sources_offline">Offline</string>
+    <string name="sources_songs_count">%1$d songs</string>
+    <string name="sources_extension_note">Every music source is a pluggable module. New backends appear here automatically.</string>
+
+    <!-- Jellyfin -->
+    <string name="jellyfin_title">Jellyfin</string>
+    <string name="server_url">Server URL</string>
+    <string name="server_url_hint">https://media.example.com</string>
+    <string name="username">Username</string>
+    <string name="password">Password</string>
+    <string name="api_key">API key</string>
+    <string name="jellyfin_use_password">Username &amp; password</string>
+    <string name="jellyfin_use_api_key">API key</string>
+    <string name="jellyfin_scope">Library or playlist scope</string>
+    <string name="jellyfin_scope_all">Whole server</string>
+    <string name="jellyfin_quality">Streaming quality</string>
+    <string name="quality_direct">Direct stream (original)</string>
+    <string name="quality_320">MP3 320 kbps</string>
+    <string name="quality_192">MP3 192 kbps</string>
+    <string name="quality_128">MP3 128 kbps</string>
+    <string name="jellyfin_test">Test connection</string>
+    <string name="jellyfin_sign_out">Sign out</string>
+    <string name="jellyfin_saved">Jellyfin settings saved</string>
+    <string name="jellyfin_test_success">%1$s · %2$d songs</string>
+    <string name="jellyfin_test_failure">Connection failed: %1$s</string>
+    <string name="jellyfin_login_required">Enter a server URL and credentials first.</string>
+    <string name="jellyfin_scope_load_failed">Could not load libraries or playlists</string>
+    <string name="jellyfin_library_scope">Libraries</string>
+    <string name="jellyfin_playlist_scope">Playlists</string>
+    <string name="jellyfin_no_scopes">No libraries or playlists found</string>
+
+    <!-- Navidrome -->
+    <string name="navidrome_title">Navidrome</string>
+    <string name="navidrome_scope">Playlist filter</string>
+    <string name="navidrome_format">Streaming format</string>
+    <string name="format_raw">Original (no transcoding)</string>
+    <string name="format_opus">Opus 128 kbps</string>
+    <string name="navidrome_test">Test connection</string>
+    <string name="navidrome_sign_out">Sign out</string>
+    <string name="navidrome_saved">Navidrome settings saved</string>
+    <string name="navidrome_test_success">%1$s · %2$d songs</string>
+    <string name="navidrome_test_failure">Connection failed: %1$s</string>
+    <string name="navidrome_login_required">Enter a server URL and credentials first.</string>
+    <string name="navidrome_playlist_scope">Playlists</string>
+    <string name="navidrome_no_playlists">No playlists found</string>
+
+    <!-- Local music -->
+    <string name="local_title">Local music</string>
+    <string name="local_permission_title">Access your music library</string>
+    <string name="local_permission_body">Open Music Guessr needs permission to read audio files on this device.</string>
+    <string name="local_permission_denied">Permission denied. Enable audio access in the app settings.</string>
+    <string name="local_rescan">Rescan library</string>
+    <string name="local_track_count">%1$d playable tracks</string>
+    <string name="local_min_duration">Minimum track length</string>
+    <string name="local_min_duration_value">%1$d s</string>
+    <string name="local_folders">Folder filter</string>
+    <string name="local_all_folders">All audio files</string>
+    <string name="local_music_folder">Music folder</string>
+    <string name="local_scanning">Scanning…</string>
+    <string name="local_scan_done">Found %1$d tracks</string>
+
+    <!-- Scanner -->
+    <string name="scanner_title">Scan card</string>
+    <string name="scanner_hint">Hold the QR code inside the frame</string>
+    <string name="scanner_torch_on">Flashlight on</string>
+    <string name="scanner_torch_off">Flashlight off</string>
+    <string name="scanner_manual_entry">Enter card manually</string>
+    <string name="scanner_permission_title">Camera access needed</string>
+    <string name="scanner_permission_body">To scan Hitster cards, allow camera access.</string>
+    <string name="scanner_permission_settings_body">Camera access was denied permanently. Enable it in the app settings.</string>
+    <string name="scanner_resolving">Loading card…</string>
+    <string name="scanner_resolving_card">Loading card #%1$s…</string>
+    <string name="scanner_scan_success">Card recognised</string>
+    <string name="scanner_unknown_qr">This QR code is not a Hitster card.</string>
+    <string name="scanner_error_title">Card could not be played</string>
+    <string name="scanner_error_not_found">Song not found in this music source.</string>
+    <string name="scanner_error_network">No internet connection for this edition.</string>
+    <string name="scanner_error_wireguard">WireGuard tunnel unreachable.</string>
+    <string name="scanner_error_generic">The card could not be resolved: %1$s</string>
+    <string name="scanner_retry">Retry</string>
+    <string name="scanner_scan_next">Scan next card</string>
+    <string name="scanner_pick_manually">Pick match manually</string>
+    <string name="scanner_reveal_name_toggle">Show card name to search manually</string>
+    <string name="scanner_no_source_configured">No music source configured yet.</string>
+    <string name="scanner_source_settings">Open source settings</string>
+    <string name="scanner_source_wireguard_settings">Open WireGuard settings</string>
+    <string name="scanner_wireguard_qr_title">Scan WireGuard QR code</string>
+    <string name="scanner_wireguard_qr_hint">Scan the QR code exported by your WireGuard server.</string>
+    <string name="scanner_wireguard_imported">WireGuard profile imported</string>
+    <string name="scanner_wireguard_invalid">Invalid WireGuard configuration: %1$s</string>
+    <string name="manual_entry_title">Enter card manually</string>
+    <string name="manual_entry_edition">Edition</string>
+    <string name="manual_entry_card_number">Card number</string>
+    <string name="manual_entry_raw_url">or paste a card URL</string>
+    <string name="manual_entry_submit">Open card</string>
+    <string name="manual_entry_invalid_number">Enter a card number between 1 and %1$d.</string>
+    <string name="manual_entry_invalid_url">This URL is not a supported card code.</string>
+    <string name="scanner_processing">Resolving card…</string>
+
+    <!-- Player -->
+    <string name="player_title">Now playing</string>
+    <string name="player_edition_card">%1$s · Card %2$s</string>
+    <string name="player_preparing">Preparing track…</string>
+    <string name="player_waiting_flip">Flip the phone face-down to play</string>
+    <string name="player_flip_hint">Place the screen on the table. Music starts automatically.</string>
+    <string name="player_play_now">Play now</string>
+    <string name="player_countdown">Starting in %1$d…</string>
+    <string name="player_playing">Playing</string>
+    <string name="player_paused">Paused</string>
+    <string name="player_finished">Clip finished</string>
+    <string name="player_reveal">Reveal solution</string>
+    <string name="player_reveal_hold_hint">Press and hold for one second</string>
+    <string name="player_reveal_confirm_title">Reveal the solution?</string>
+    <string name="player_reveal_confirm_body">This shows title, artist and year for everyone at the table.</string>
+    <string name="player_reveal_confirm">Reveal</string>
+    <string name="player_next_card">Scan next card</string>
+    <string name="player_restart">Restart</string>
+    <string name="player_rewind">Back 10 s</string>
+    <string name="player_clip_remaining">%1$s left</string>
+    <string name="player_full_track">Full track</string>
+    <string name="player_revealed_year">Year</string>
+    <string name="player_revealed_title">Title</string>
+    <string name="player_revealed_artist">Artist</string>
+    <string name="player_revealed_source">Source</string>
+    <string name="player_change_match">Wrong song? Choose another match</string>
+    <string name="player_match_exact">Exact match</string>
+    <string name="player_match_fuzzy">Fuzzy match</string>
+    <string name="player_match_manual">Manual override</string>
+    <string name="player_match_missing">No match</string>
+    <string name="player_no_sensor_fallback">No motion sensor found. Using countdown mode.</string>
+    <string name="player_anonymized_note">Lockscreen, Bluetooth and smartwatch metadata stay hidden until you reveal the card.</string>
+    <string name="player_error_title">Playback failed</string>
+    <string name="player_error_playback">The track could not be streamed: %1$s</string>
+    <string name="session_hidden_title">Open Music Guessr</string>
+    <string name="session_hidden_artist">Mystery track</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_music_sources">Music sources</string>
+    <string name="settings_music_sources_desc">Local, Jellyfin and Navidrome</string>
+    <string name="settings_edition_check">Edition check</string>
+    <string name="settings_edition_check_desc">Verify your library against a full edition</string>
+    <string name="settings_wireguard">WireGuard tunnel</string>
+    <string name="settings_wireguard_desc">Reach your server from anywhere</string>
+    <string name="settings_database">Hitster database</string>
+    <string name="settings_database_desc">Bundled editions, sync and cache</string>
+    <string name="settings_gameplay">Gameplay</string>
+    <string name="settings_gameplay_desc">Triggers, clips, language and haptics</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_desc">Version, licence and credits</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_desc">System, German or English</string>
+
+    <!-- Edition check -->
+    <string name="edition_check_title">Edition check</string>
+    <string name="edition_check_edition">Edition</string>
+    <string name="edition_check_start">Check all cards</string>
+    <string name="edition_check_progress">%1$d / %2$d</string>
+    <string name="edition_check_exact">Exact</string>
+    <string name="edition_check_fuzzy">Fuzzy</string>
+    <string name="edition_check_missing">Missing</string>
+    <string name="edition_check_manual">Override</string>
+    <string name="edition_check_export">Export missing tracks</string>
+    <string name="edition_check_empty">Run a check to see the result for every card.</string>
+    <string name="edition_check_running">Checking your library…</string>
+    <string name="edition_check_score">%1$d%%</string>
+    <string name="edition_check_preview">Preview</string>
+    <string name="edition_check_change">Change match</string>
+    <string name="edition_check_done">Check complete</string>
+    <string name="edition_check_no_data">No editable editions available</string>
+    <string name="edition_check_card">Card %1$s</string>
+    <string name="edition_check_year_unknown">Year unknown</string>
+    <string name="edition_check_export_subject">Missing Hitster tracks</string>
+
+    <!-- WireGuard -->
+    <string name="wireguard_title">WireGuard</string>
+    <string name="wireguard_mode">Mode</string>
+    <string name="wg_mode_off">Off</string>
+    <string name="wg_mode_auto">Auto</string>
+    <string name="wg_mode_always">Always</string>
+    <string name="wireguard_mode_desc_off">Media server traffic goes directly over the current network.</string>
+    <string name="wireguard_mode_desc_auto">Direct on the home LAN, tunnel when remote or on mobile data.</string>
+    <string name="wireguard_mode_desc_always">Always use the tunnel and fail closed if it is unavailable.</string>
+    <string name="wireguard_import_file">Import .conf file</string>
+    <string name="wireguard_import_qr">Scan WireGuard QR code</string>
+    <string name="wireguard_paste">Paste configuration</string>
+    <string name="wireguard_paste_title">Paste WireGuard configuration</string>
+    <string name="wireguard_paste_hint">[Interface]\nPrivateKey = …</string>
+    <string name="wireguard_import">Import</string>
+    <string name="wireguard_profile">Profile</string>
+    <string name="wireguard_interface">Interface address</string>
+    <string name="wireguard_endpoint">Endpoint</string>
+    <string name="wireguard_allowed_ips">Allowed IPs</string>
+    <string name="wireguard_dns">DNS</string>
+    <string name="wireguard_mtu">MTU</string>
+    <string name="wireguard_status">Status</string>
+    <string name="wireguard_state_disconnected">Disconnected</string>
+    <string name="wireguard_state_direct">LAN direct</string>
+    <string name="wireguard_state_connecting">Connecting…</string>
+    <string name="wireguard_state_connected">Connected</string>
+    <string name="wireguard_state_error">Error</string>
+    <string name="wireguard_active_endpoint">Active endpoint</string>
+    <string name="wireguard_last_handshake">Last handshake</string>
+    <string name="wireguard_traffic">Traffic</string>
+    <string name="wireguard_test">Test connection</string>
+    <string name="wireguard_delete">Delete profile</string>
+    <string name="wireguard_delete_title">Delete WireGuard profile?</string>
+    <string name="wireguard_delete_body">The imported config and keys will be removed from this device.</string>
+    <string name="wireguard_no_profile">No profile imported yet</string>
+    <string name="wireguard_native_unavailable">The embedded WireGuard engine is not available for this device ABI. All other features keep working.</string>
+    <string name="wireguard_import_success">Profile imported</string>
+    <string name="wireguard_import_failure">Import failed: %1$s</string>
+    <string name="wireguard_test_success">%1$s</string>
+    <string name="wireguard_test_failure">%1$s</string>
+    <string name="wireguard_handshake_never">Never</string>
+    <string name="wireguard_seconds_ago">%1$d s ago</string>
+    <string name="wireguard_traffic_format">↓ %1$s · ↑ %2$s</string>
+
+    <!-- Database settings -->
+    <string name="database_title">Hitster database</string>
+    <string name="database_bundled_editions">Bundled editions</string>
+    <string name="database_sync">Sync Hitster database</string>
+    <string name="database_sync_success">Database synced</string>
+    <string name="database_sync_failure">Sync failed: %1$s</string>
+    <string name="database_import">Import custom CSV or JSON</string>
+    <string name="database_import_success">Imported %1$d cards</string>
+    <string name="database_import_failure">Import failed: %1$s</string>
+    <string name="database_cache_count">%1$d cached cards</string>
+    <string name="database_last_sync">Last sync: %1$s</string>
+    <string name="database_never_synced">Never synced</string>
+    <string name="database_clear_cache">Clear resolution cache</string>
+    <string name="database_clear_cache_title">Clear resolution cache?</string>
+    <string name="database_clear_cache_body">Live-resolved cards are removed. Manual track overrides are kept.</string>
+    <string name="database_clear_success">Resolution cache cleared</string>
+    <string name="database_import_hint">Use the songseeker CSV format or a JSON array with title, artist and year.</string>
+    <string name="database_cards">%1$d cards</string>
+
+    <!-- Gameplay settings -->
+    <string name="gameplay_title">Gameplay</string>
+    <string name="gameplay_trigger">Default trigger</string>
+    <string name="gameplay_countdown">Countdown length</string>
+    <string name="gameplay_duration">Default playback length</string>
+    <string name="gameplay_intro_skip">Intro skip</string>
+    <string name="gameplay_intro_skip_value">%1$d s</string>
+    <string name="gameplay_launch_scanner">Open the scanner directly on launch</string>
+    <string name="gameplay_pause_flip">Pause when the phone is flipped face-up</string>
+    <string name="gameplay_keep_screen">Keep the screen on during play</string>
+    <string name="gameplay_haptics">Haptic feedback</string>
+    <string name="gameplay_default_region">Default region for legacy card codes</string>
+    <string name="gameplay_language">App language</string>
+    <string name="gameplay_region_de">Germany</string>
+    <string name="gameplay_region_nl">Netherlands</string>
+    <string name="gameplay_region_us">United States</string>
+    <string name="gameplay_region_uk">United Kingdom</string>
+    <string name="gameplay_saved">Saved</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_version">Version</string>
+    <string name="about_license">Licence</string>
+    <string name="about_license_value">GNU General Public License v3.0</string>
+    <string name="about_attribution">Credits</string>
+    <string name="about_attribution_body">Hitster card mappings: songseeker-hitster-playlists by Andreas Gruber (MIT). WireGuard: wireguard-go. QR decoding: ZXing. Playback: AndroidX Media3. Camera: CameraX. Networking: OkHttp. Images: Coil. Translations and app: the Open Music Guessr contributors.</string>
+    <string name="about_source_code">Source code</string>
+    <string name="about_mit_credit">MIT License — Copyright 2024 Andreas Gruber</string>
+
+    <!-- History -->
+    <string name="history_title">Round history</string>
+    <string name="history_hidden_row">Card #%1$s · Tap to reveal</string>
+    <string name="history_clear">Clear history</string>
+    <string name="history_clear_title">Clear round history?</string>
+    <string name="history_clear_body">All rounds from this session will be removed.</string>
+    <string name="history_empty">No cards played in this session yet.</string>
+    <string name="history_reveal">Tap to reveal</string>
+
+    <!-- Track candidates -->
+    <string name="candidates_title">Choose the right track</string>
+    <string name="candidates_searching">Searching…</string>
+    <string name="candidates_empty">No candidates found in this source.</string>
+    <string name="candidates_preview">Preview</string>
+    <string name="candidates_stop_preview">Stop preview</string>
+    <string name="candidates_save">Save as permanent match</string>
+    <string name="candidates_saved">Match saved</string>
+    <string name="candidates_use">Use this track</string>
+    <string name="candidates_score">%1$d%%</string>
+    <string name="candidates_error">Search failed: %1$s</string>
+
+    <!-- Errors -->
+    <string name="error_generic">Something went wrong</string>
+    <string name="error_no_network">No network connection</string>
+    <string name="error_track_not_found">Track not found</string>
+    <string name="error_invalid_card">Invalid card</string>
+    <string name="error_source_offline">Music source offline</string>
+    <string name="error_wireguard_unreachable">WireGuard tunnel unreachable</string>
+    <string name="error_unknown_qr">Unknown QR code</string>
+    <string name="error_invalid_url">Invalid URL</string>
+    <string name="error_io">Network error</string>
+</resources>
