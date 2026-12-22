@@ -68,6 +68,7 @@ data class UserPreferences(
     val defaultRegionLang: String = "de",
     val lastGamesetSyncEpochMs: Long = 0L,
     val gamesetEtag: String? = null,
+    val bundledDatasetVersion: Int = 0,
     val wireGuardMode: WireGuardMode = WireGuardMode.OFF,
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
 )

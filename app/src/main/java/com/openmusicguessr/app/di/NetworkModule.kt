@@ -4,7 +4,10 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import com.openmusicguessr.app.core.network.ConnectivityManagerNetworkMonitor
+import com.openmusicguessr.app.core.network.NetworkMonitor
 import com.openmusicguessr.app.core.network.ServerUrlNormalizer
+import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -90,4 +93,13 @@ object NetworkModule {
         }
         .crossfade(true)
         .build()
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class NetworkBindingsModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindNetworkMonitor(impl: ConnectivityManagerNetworkMonitor): NetworkMonitor
 }

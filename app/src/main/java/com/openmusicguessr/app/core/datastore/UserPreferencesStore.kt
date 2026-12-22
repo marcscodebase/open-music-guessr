@@ -40,6 +40,7 @@ class UserPreferencesStore @Inject constructor(
             defaultRegionLang = prefs[KEY_DEFAULT_REGION] ?: "de",
             lastGamesetSyncEpochMs = prefs[KEY_LAST_GAMESET_SYNC] ?: 0L,
             gamesetEtag = prefs[KEY_GAMESET_ETAG],
+            bundledDatasetVersion = prefs[KEY_BUNDLED_DATASET_VERSION] ?: 0,
             wireGuardMode = WireGuardMode.fromNameOrDefault(prefs[KEY_WIREGUARD_MODE]),
             appLanguage = AppLanguage.fromTag(prefs[KEY_APP_LANGUAGE]),
         )
@@ -104,6 +105,10 @@ class UserPreferencesStore @Inject constructor(
         prefs[KEY_WIREGUARD_MODE] = mode.name
     }
 
+    suspend fun setBundledDatasetVersion(version: Int) = edit { prefs ->
+        prefs[KEY_BUNDLED_DATASET_VERSION] = version
+    }
+
     suspend fun setAppLanguage(language: AppLanguage) = edit { prefs ->
         if (language.tag == null) prefs.remove(KEY_APP_LANGUAGE) else prefs[KEY_APP_LANGUAGE] = language.tag
     }
@@ -127,6 +132,7 @@ class UserPreferencesStore @Inject constructor(
         val KEY_DEFAULT_REGION = stringPreferencesKey("default_region_lang")
         val KEY_LAST_GAMESET_SYNC = longPreferencesKey("last_gameset_sync_epoch_ms")
         val KEY_GAMESET_ETAG = stringPreferencesKey("gameset_etag")
+        val KEY_BUNDLED_DATASET_VERSION = intPreferencesKey("bundled_dataset_version")
         val KEY_WIREGUARD_MODE = stringPreferencesKey("wireguard_mode")
         val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
     }
