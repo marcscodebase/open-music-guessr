@@ -1,0 +1,44 @@
+# Gradle & Build
+.gradle/
+.kotlin/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+local.properties
+*.hprof
+.cxx/
+.externalNativeBuild/
+captures/
+
+# Keystores & Secrets
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+
+# Native / NDK
+obj/
+app/src/main/jniLibs/
+
+# Release artifacts & generated notes
+dist/
+release-notes*.md
+
+# macOS / OS
+.DS_Store
+Thumbs.db
+
+# Logs & Temp
+*.log
+tmp/
+__pycache__/
+*.pyc
+
+# Local Agent & Planning Files (never track in git)
+AGENTS.md
+Agents.md
+docs/project-plan.md

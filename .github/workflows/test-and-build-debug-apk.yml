@@ -1,0 +1,81 @@
+name: Test & Build Debug APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Release Scripts, WireGuard & Android Tests + Debug Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run release script unit tests
+        run: python3 -m unittest discover -s .github/scripts -p "test_*.py" -v
+
+      - name: Check optional project components
+        id: components
+        shell: bash
+        run: |
+          if [[ -f "wireguard-core/go.mod" ]]; then
+            echo "has_wireguard=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_wireguard=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -f "gradlew" ]]; then
+            echo "has_gradle=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_gradle=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up JDK 21
+        if: steps.components.outputs.has_gradle == 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Go 1.24
+        if: steps.components.outputs.has_wireguard == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.2"
+          cache-dependency-path: wireguard-core/go.sum
+
+      - name: Set up Android SDK & NDK
+        if: steps.components.outputs.has_wireguard == 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "ndk;27.2.12479018"
+
+      - name: Run WireGuard Go unit tests
+        if: steps.components.outputs.has_wireguard == 'true'
+        working-directory: wireguard-core
+        run: go test -v ./...
+
+      - name: Build reproducible WireGuard native libraries
+        if: steps.components.outputs.has_wireguard == 'true'
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: |
+          chmod +x wireguard-core/build-android.sh
+          ./wireguard-core/build-android.sh
+
+      - name: Set up Gradle
+        if: steps.components.outputs.has_gradle == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Android unit tests & assemble debug APK
+        if: steps.components.outputs.has_gradle == 'true'
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
