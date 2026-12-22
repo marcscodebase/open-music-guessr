@@ -25,7 +25,7 @@ Open-source, spoiler-free Android music guessing game companion compatible with 
 - **DI & Persistence**: Hilt, Room, DataStore Preferences, Android Keystore AES-GCM
 - **Playback**: AndroidX Media3 (ExoPlayer + OkHttpDataSource + MediaSession)
 - **QR Scanning**: CameraX + ZXing Core (100% FOSS)
-- **Networking & VPN**: OkHttp, Jellyfin SDK, Subsonic v1.16.1 API, embedded Go `wireguard-go` (`netstack`)
+- **Networking & VPN**: OkHttp, Jellyfin REST API, Subsonic v1.16.1 API, embedded Go `wireguard-go` (`netstack`)
 
 ## Releases
 
