@@ -278,7 +278,11 @@ fun WireGuardScreen(
             state.message?.let { message ->
                 val text = when (message) {
                     WireGuardMessage.ImportSuccess -> stringResource(R.string.wireguard_import_success)
-                    is WireGuardMessage.ImportFailure -> stringResource(
+                    WireGuardMessage.ImportEmpty -> stringResource(R.string.wireguard_import_empty)
+                    WireGuardMessage.ProfileRequired -> stringResource(R.string.wireguard_profile_required)
+                    is WireGuardMessage.ImportFailure -> message.reason?.let {
+                        stringResource(wireGuardParseErrorRes(it))
+                    } ?: stringResource(
                         R.string.wireguard_import_failure,
                         message.detail.orEmpty(),
                     )
@@ -297,7 +301,9 @@ fun WireGuardScreen(
                     text = text,
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (message is WireGuardMessage.ImportFailure ||
-                        message is WireGuardMessage.TestFailure
+                        message is WireGuardMessage.TestFailure ||
+                        message == WireGuardMessage.ImportEmpty ||
+                        message == WireGuardMessage.ProfileRequired
                     ) {
                         MaterialTheme.colorScheme.error
                     } else {
@@ -381,6 +387,23 @@ private fun ProfileRow(label: String, value: String) {
             style = MaterialTheme.typography.bodyMedium,
         )
     }
+}
+
+@Composable
+private fun wireGuardParseErrorRes(
+    error: com.openmusicguessr.app.core.network.wireguard.WireGuardParseError,
+): Int = when (error) {
+    com.openmusicguessr.app.core.network.wireguard.WireGuardParseError.EMPTY -> R.string.wireguard_error_empty
+    com.openmusicguessr.app.core.network.wireguard.WireGuardParseError.MISSING_PRIVATE_KEY -> R.string.wireguard_error_missing_private_key
+    com.openmusicguessr.app.core.network.wireguard.WireGuardParseError.INVALID_PRIVATE_KEY -> R.string.wireguard_error_invalid_private_key
+    com.openmusicguessr.app.core.network.wireguard.WireGuardParseError.MISSING_ADDRESS -> R.string.wireguard_error_missing_address
+    com.openmusicguessr.app.core.network.wireguard.WireGuardParseError.INVALID_ADDRESS -> R.string.wireguard_error_invalid_address
+    com.openmusicguessr.app.core.network.wireguard.WireGuardParseError.MISSING_PEER_PUBLIC_KEY -> R.string.wireguard_error_missing_public_key
+    com.openmusicguessr.app.core.network.wireguard.WireGuardParseError.INVALID_PEER_PUBLIC_KEY -> R.string.wireguard_error_invalid_public_key
+    com.openmusicguessr.app.core.network.wireguard.WireGuardParseError.INVALID_PRESHARED_KEY -> R.string.wireguard_error_invalid_preshared_key
+    com.openmusicguessr.app.core.network.wireguard.WireGuardParseError.MISSING_ENDPOINT -> R.string.wireguard_error_missing_endpoint
+    com.openmusicguessr.app.core.network.wireguard.WireGuardParseError.INVALID_ENDPOINT -> R.string.wireguard_error_invalid_endpoint
+    com.openmusicguessr.app.core.network.wireguard.WireGuardParseError.INVALID_ALLOWED_IPS -> R.string.wireguard_error_invalid_allowed_ips
 }
 
 @Composable

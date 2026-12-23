@@ -26,6 +26,7 @@ sealed interface DatabaseMessage {
     data object SyncSuccess : DatabaseMessage
     data class SyncFailure(val detail: String?) : DatabaseMessage
     data class ImportSuccess(val count: Int) : DatabaseMessage
+    data object ImportEmpty : DatabaseMessage
     data class ImportFailure(val detail: String?) : DatabaseMessage
     data object ClearSuccess : DatabaseMessage
 }
@@ -96,7 +97,7 @@ class DatabaseSettingsViewModel @Inject constructor(
                 }.getOrNull()
             }
             val message = if (text.isNullOrBlank()) {
-                DatabaseMessage.ImportFailure("empty_file")
+                DatabaseMessage.ImportEmpty
             } else {
                 datasetRepository.importCustom(text).fold(
                     onSuccess = { DatabaseMessage.ImportSuccess(it) },

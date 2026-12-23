@@ -60,6 +60,11 @@ ANDROID_HOME="$ANDROID_HOME" ANDROID_NDK_HOME="$ANDROID_NDK_HOME" ./wireguard-co
 python3 -m unittest discover -s .github/scripts -p "test_*.py" -v
 ```
 
+`app/src/main/jniLibs/` is generated and intentionally not committed. Any release builder,
+including F-Droid, must run `wireguard-core/build-android.sh` before `assembleRelease` so the
+three `libwguserspace.so` ABI variants are packaged. Without the library the app still runs; the
+WireGuard screen reports that the embedded engine is unavailable on that ABI.
+
 ## Releases
 
 Builds and releases are automated via GitHub Actions:

@@ -166,6 +166,8 @@ fun DatabaseSettingsScreen(
                         message.count,
                     )
 
+                    DatabaseMessage.ImportEmpty -> stringResource(R.string.database_import_empty)
+
                     is DatabaseMessage.SyncFailure -> stringResource(
                         R.string.database_sync_failure,
                         message.detail.orEmpty(),

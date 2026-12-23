@@ -153,9 +153,7 @@ class TrackMatchingEngine @Inject constructor(
             yearScore * YEAR_WEIGHT
 
         val queryText = TextNormalizer.normalize("$queryTitle $queryArtist")
-        val candidateText = TextNormalizer.normalize(
-            listOfNotNull(candidate.title, candidate.album).joinToString(" "),
-        )
+        val candidateText = TextNormalizer.normalize(candidate.title)
         if (queryText.isNotEmpty() && candidateText.isNotEmpty()) {
             if (!queryText.contains(" live") &&
                 !queryText.contains("live ") &&

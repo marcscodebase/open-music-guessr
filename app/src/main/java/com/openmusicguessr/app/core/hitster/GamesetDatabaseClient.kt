@@ -65,8 +65,18 @@ class GamesetDatabaseClient @Inject constructor(
     private val mutex = Mutex()
     private var cached: GamesetDatabaseDto? = null
 
+    /** Test seam so unit tests can point the client at MockWebServer. */
+    @Volatile
+    internal var databaseUrlOverride: String? = null
+
+    @Volatile
+    private var lastSyncAttemptAtMs = 0L
+
     private val cacheFile: File
         get() = File(context.filesDir, "gameset_database.json")
+
+    private val databaseUrl: String
+        get() = databaseUrlOverride ?: DATABASE_URL
 
     suspend fun sync(force: Boolean = false): Result<GamesetSyncResult> = withContext(ioDispatcher) {
         runCatching {
@@ -80,7 +90,7 @@ class GamesetDatabaseClient @Inject constructor(
             }
 
             val requestBuilder = Request.Builder()
-                .url(DATABASE_URL)
+                .url(databaseUrl)
                 .header("Accept", "application/json")
                 .header("User-Agent", USER_AGENT)
             if (!force) {
@@ -110,15 +120,37 @@ class GamesetDatabaseClient @Inject constructor(
     }
 
     suspend fun findSpotifyTrackId(sku: String, cardNumber: String): String? = withContext(ioDispatcher) {
-        val database = mutex.withLock {
+        var database = mutex.withLock {
             cached ?: loadFromDisk()?.also { cached = it }
-        } ?: return@withContext null
+        }
+
+        // Layer 4 must work without a manual "Sync" tap: fetch the Jumbo database on the first
+        // unknown card (or after the 7-day TTL) before reporting NOT_FOUND.
+        if (database == null || isCacheStale()) {
+            val now = System.currentTimeMillis()
+            if (now - lastSyncAttemptAtMs >= SYNC_RETRY_BACKOFF_MS) {
+                lastSyncAttemptAtMs = now
+                val syncResult = runCatching { sync(force = database == null) }
+                // Only back off after a failure; a successful refresh must allow later TTL renewals.
+                if (syncResult.isSuccess) lastSyncAttemptAtMs = 0L
+                database = mutex.withLock {
+                    cached ?: loadFromDisk()?.also { cached = it }
+                }
+            }
+        }
+        database ?: return@withContext null
+
         val normalizedNumber = CardNumberNormalizer.normalize(cardNumber)
         val gameset = database.gamesets.firstOrNull { it.sku.equals(sku, ignoreCase = true) }
             ?: return@withContext null
         gameset.gamesetData?.cards?.firstOrNull {
             CardNumberNormalizer.normalize(it.cardNumber) == normalizedNumber
         }?.spotify?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
+    private suspend fun isCacheStale(): Boolean {
+        val lastSync = userPreferencesStore.current().lastGamesetSyncEpochMs
+        return lastSync <= 0L || System.currentTimeMillis() - lastSync >= SYNC_TTL_MS
     }
 
     suspend fun getGamesetNames(): List<Pair<String, String>> = withContext(ioDispatcher) {
@@ -169,5 +201,6 @@ class GamesetDatabaseClient @Inject constructor(
         const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
         const val SYNC_TTL_MS = 7L * 24L * 60L * 60L * 1000L
+        const val SYNC_RETRY_BACKOFF_MS = 60_000L
     }
 }

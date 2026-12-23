@@ -3,9 +3,26 @@ package com.openmusicguessr.app.core.network.wireguard
 import com.openmusicguessr.app.core.model.WireGuardConfig
 import java.util.Base64
 
+enum class WireGuardParseError {
+    EMPTY,
+    MISSING_PRIVATE_KEY,
+    INVALID_PRIVATE_KEY,
+    MISSING_ADDRESS,
+    INVALID_ADDRESS,
+    MISSING_PEER_PUBLIC_KEY,
+    INVALID_PEER_PUBLIC_KEY,
+    INVALID_PRESHARED_KEY,
+    MISSING_ENDPOINT,
+    INVALID_ENDPOINT,
+    INVALID_ALLOWED_IPS,
+}
+
 sealed interface WireGuardParseResult {
     data class Success(val config: WireGuardConfig) : WireGuardParseResult
-    data class Failure(val message: String) : WireGuardParseResult
+    data class Failure(
+        val message: String,
+        val reason: WireGuardParseError,
+    ) : WireGuardParseResult
 }
 
 /**
@@ -21,7 +38,7 @@ object WireGuardConfigParser {
         defaultProfileName: String = "Home Network",
     ): WireGuardParseResult {
         val cleaned = rawConfig.trim()
-        if (cleaned.isEmpty()) return WireGuardParseResult.Failure("WireGuard configuration is empty")
+        if (cleaned.isEmpty()) return WireGuardParseResult.Failure("WireGuard configuration is empty", WireGuardParseError.EMPTY)
 
         var currentSection = ""
         var privateKey: String? = null
@@ -75,35 +92,35 @@ object WireGuardConfigParser {
         }
 
         val private = privateKey
-            ?: return WireGuardParseResult.Failure("Missing PrivateKey in [Interface]")
+            ?: return WireGuardParseResult.Failure("Missing PrivateKey in [Interface]", WireGuardParseError.MISSING_PRIVATE_KEY)
         if (base64KeyToHex(private) == null) {
-            return WireGuardParseResult.Failure("Invalid WireGuard PrivateKey (expected 32-byte Base64)")
+            return WireGuardParseResult.Failure("Invalid WireGuard PrivateKey (expected 32-byte Base64)", WireGuardParseError.INVALID_PRIVATE_KEY)
         }
         if (addresses.isEmpty()) {
-            return WireGuardParseResult.Failure("Missing Address in [Interface]")
+            return WireGuardParseResult.Failure("Missing Address in [Interface]", WireGuardParseError.MISSING_ADDRESS)
         }
         addresses.firstOrNull { !isValidIpOrCidr(it) }?.let {
-            return WireGuardParseResult.Failure("Invalid Address in [Interface]: $it")
+            return WireGuardParseResult.Failure("Invalid Address in [Interface]: $it", WireGuardParseError.INVALID_ADDRESS)
         }
 
         val validDns = dnsServers.filter(::isValidIpOrCidr)
 
         val publicKey = peerPublicKey
-            ?: return WireGuardParseResult.Failure("Missing PublicKey in [Peer]")
+            ?: return WireGuardParseResult.Failure("Missing PublicKey in [Peer]", WireGuardParseError.MISSING_PEER_PUBLIC_KEY)
         if (base64KeyToHex(publicKey) == null) {
-            return WireGuardParseResult.Failure("Invalid WireGuard Peer PublicKey (expected 32-byte Base64)")
+            return WireGuardParseResult.Failure("Invalid WireGuard Peer PublicKey (expected 32-byte Base64)", WireGuardParseError.INVALID_PEER_PUBLIC_KEY)
         }
         if (presharedKey != null && base64KeyToHex(presharedKey) == null) {
-            return WireGuardParseResult.Failure("Invalid WireGuard PresharedKey (expected 32-byte Base64)")
+            return WireGuardParseResult.Failure("Invalid WireGuard PresharedKey (expected 32-byte Base64)", WireGuardParseError.INVALID_PRESHARED_KEY)
         }
 
         val peerEndpoint = endpoint
-            ?: return WireGuardParseResult.Failure("Missing Endpoint in [Peer]")
+            ?: return WireGuardParseResult.Failure("Missing Endpoint in [Peer]", WireGuardParseError.MISSING_ENDPOINT)
         if (splitEndpoint(peerEndpoint) == null) {
-            return WireGuardParseResult.Failure("Invalid Endpoint format (expected host:port)")
+            return WireGuardParseResult.Failure("Invalid Endpoint format (expected host:port)", WireGuardParseError.INVALID_ENDPOINT)
         }
         allowedIps.firstOrNull { !isValidIpOrCidr(it) }?.let {
-            return WireGuardParseResult.Failure("Invalid AllowedIPs entry in [Peer]: $it")
+            return WireGuardParseResult.Failure("Invalid AllowedIPs entry in [Peer]: $it", WireGuardParseError.INVALID_ALLOWED_IPS)
         }
 
         return WireGuardParseResult.Success(

@@ -247,7 +247,7 @@ class JellyfinMusicSource @Inject constructor(
                     JellyfinItemsResponse.serializer(),
                     response,
                 )
-                parsed.items.mapNotNull { it.toTrack(config.serverUrl, token) }
+                parsed.items.mapNotNull { it.toTrack() }
             }
         }
 
@@ -263,7 +263,7 @@ class JellyfinMusicSource @Inject constructor(
                 .encodedPath(basePath(config.serverUrl) + "/Users/$userId/Items/$trackId")
                 .build()
             val body = execute(url, token)
-            json.decodeFromString(JellyfinItemDto.serializer(), body).toTrack(config.serverUrl, token)
+            json.decodeFromString(JellyfinItemDto.serializer(), body).toTrack()
         }
     }
 
@@ -400,7 +400,7 @@ class JellyfinMusicSource @Inject constructor(
     private fun embyAuthorization(deviceId: String): String =
         "MediaBrowser Client=\"OpenMusicGuessr\", Device=\"Android\", DeviceId=\"$deviceId\", Version=\"${BuildConfig.VERSION_NAME}\""
 
-    private fun JellyfinItemDto.toTrack(serverUrl: String, token: String): SourceTrack? {
+    private fun JellyfinItemDto.toTrack(): SourceTrack? {
         val itemId = id ?: return null
         val title = name ?: return null
         val artist = artists?.filter { it.isNotBlank() }?.joinToString(", ")
@@ -415,7 +415,8 @@ class JellyfinMusicSource @Inject constructor(
             album = album,
             year = productionYear,
             durationMs = runTimeTicks?.let { it / 10_000L },
-            artworkUrl = "${serverUrl.trimEnd('/')}/Items/$itemId/Images/Primary?maxHeight=320&api_key=$token",
+            // Never embed credentials in URLs exposed through MediaSession metadata.
+            artworkUrl = null,
         )
     }
 

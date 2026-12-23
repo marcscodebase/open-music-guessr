@@ -321,6 +321,19 @@
     <string name="wireguard_delete_body">Die importierte Konfiguration und die Schlüssel werden von diesem Gerät entfernt.</string>
     <string name="wireguard_no_profile">Noch kein Profil importiert</string>
     <string name="wireguard_native_unavailable">Die eingebettete WireGuard-Engine ist für diese Geräte-ABI nicht verfügbar. Alle anderen Funktionen bleiben nutzbar.</string>
+    <string name="wireguard_import_empty">Die ausgewählte Datei ist leer.</string>
+    <string name="wireguard_profile_required">Importiere zuerst ein WireGuard-Profil, bevor du den Tunnel aktivierst.</string>
+    <string name="wireguard_error_empty">Die Konfiguration ist leer.</string>
+    <string name="wireguard_error_missing_private_key">PrivateKey fehlt in [Interface].</string>
+    <string name="wireguard_error_invalid_private_key">Der PrivateKey ist ungültig.</string>
+    <string name="wireguard_error_missing_address">Address fehlt in [Interface].</string>
+    <string name="wireguard_error_invalid_address">Die Interface-Adresse ist ungültig.</string>
+    <string name="wireguard_error_missing_public_key">PublicKey fehlt in [Peer].</string>
+    <string name="wireguard_error_invalid_public_key">Der Peer-PublicKey ist ungültig.</string>
+    <string name="wireguard_error_invalid_preshared_key">Der PresharedKey ist ungültig.</string>
+    <string name="wireguard_error_missing_endpoint">Endpoint fehlt in [Peer].</string>
+    <string name="wireguard_error_invalid_endpoint">Der Endpunkt muss im Format host:port angegeben werden.</string>
+    <string name="wireguard_error_invalid_allowed_ips">Ein AllowedIPs-Eintrag ist ungültig.</string>
     <string name="wireguard_import_success">Profil importiert</string>
     <string name="wireguard_import_failure">Import fehlgeschlagen: %1$s</string>
     <string name="wireguard_test_success">%1$s</string>
@@ -338,6 +351,7 @@
     <string name="database_import">Eigene CSV oder JSON importieren</string>
     <string name="database_import_success">%1$d Karten importiert</string>
     <string name="database_import_failure">Import fehlgeschlagen: %1$s</string>
+    <string name="database_import_empty">Die ausgewählte Datei ist leer.</string>
     <string name="database_cache_count">%1$d gespeicherte Karten</string>
     <string name="database_last_sync">Letzter Sync: %1$s</string>
     <string name="database_never_synced">Noch nie synchronisiert</string>

@@ -87,7 +87,8 @@ object NetworkModule {
             .addInterceptor(WireGuardFailClosedInterceptor(tunnelManager))
             .connectTimeout(12, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
-            .callTimeout(60, TimeUnit.SECONDS)
+            // No call timeout: Media3 streams long tracks through this client.
+            .callTimeout(0, TimeUnit.MILLISECONDS)
             .build()
         tunnelManager.registerConnectionEvictor { client.connectionPool.evictAll() }
         return client

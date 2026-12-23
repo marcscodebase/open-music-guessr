@@ -194,7 +194,7 @@ class PlayerViewModel @Inject constructor(
                         _uiState.update {
                             it.copy(
                                 phase = PlayerPhase.ERROR,
-                                errorKind = PlayerErrorKind.NOT_FOUND,
+                                errorKind = it.errorKind ?: PlayerErrorKind.NOT_FOUND,
                             )
                         }
                         return@launch

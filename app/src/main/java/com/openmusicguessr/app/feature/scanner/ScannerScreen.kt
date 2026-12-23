@@ -600,7 +600,7 @@ private fun ManualEntrySheet(
                 ) {
                     Text(
                         text = selectedEdition?.let {
-                            stringResource(R.string.player_edition_card, it.name, it.cardCount.toString())
+                            stringResource(R.string.edition_with_count, it.name, it.cardCount)
                         } ?: stringResource(R.string.status_loading),
                         modifier = Modifier.weight(1f),
                     )

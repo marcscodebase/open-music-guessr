@@ -28,7 +28,12 @@ import javax.inject.Inject
 
 sealed interface WireGuardMessage {
     data object ImportSuccess : WireGuardMessage
-    data class ImportFailure(val detail: String?) : WireGuardMessage
+    data object ImportEmpty : WireGuardMessage
+    data object ProfileRequired : WireGuardMessage
+    data class ImportFailure(
+        val reason: com.openmusicguessr.app.core.network.wireguard.WireGuardParseError?,
+        val detail: String?,
+    ) : WireGuardMessage
     data class TestSuccess(val text: String) : WireGuardMessage
     data class TestFailure(val text: String) : WireGuardMessage
 }
@@ -82,6 +87,10 @@ class WireGuardViewModel @Inject constructor(
 
     fun setMode(mode: WireGuardMode) {
         viewModelScope.launch {
+            if (mode != WireGuardMode.OFF && configStore.getConfig() == null) {
+                messageState.value = WireGuardMessage.ProfileRequired
+                return@launch
+            }
             userPreferencesStore.setWireGuardMode(mode)
             runCatching { tunnelManager.syncRoutingNow(forceRestart = true) }
         }
@@ -92,7 +101,7 @@ class WireGuardViewModel @Inject constructor(
             busyState.value = true
             when (val parsed = WireGuardConfigParser.parse(raw, profileName)) {
                 is WireGuardParseResult.Failure -> {
-                    messageState.value = WireGuardMessage.ImportFailure(parsed.message)
+                    messageState.value = WireGuardMessage.ImportFailure(parsed.reason, parsed.message)
                 }
 
                 is WireGuardParseResult.Success -> {
@@ -117,7 +126,7 @@ class WireGuardViewModel @Inject constructor(
             }
             busyState.value = false
             if (text.isNullOrBlank()) {
-                messageState.value = WireGuardMessage.ImportFailure("empty_file")
+                messageState.value = WireGuardMessage.ImportEmpty
             } else {
                 importConfig(text)
             }
@@ -144,6 +153,7 @@ class WireGuardViewModel @Inject constructor(
         viewModelScope.launch {
             busyState.value = true
             configStore.clearConfig()
+            userPreferencesStore.setWireGuardMode(WireGuardMode.OFF)
             runCatching { tunnelManager.syncRoutingNow(forceRestart = true) }
             busyState.value = false
         }

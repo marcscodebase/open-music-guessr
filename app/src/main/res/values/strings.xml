@@ -321,6 +321,19 @@
     <string name="wireguard_delete_body">The imported config and keys will be removed from this device.</string>
     <string name="wireguard_no_profile">No profile imported yet</string>
     <string name="wireguard_native_unavailable">The embedded WireGuard engine is not available for this device ABI. All other features keep working.</string>
+    <string name="wireguard_import_empty">The selected file is empty.</string>
+    <string name="wireguard_profile_required">Import a WireGuard profile before enabling the tunnel.</string>
+    <string name="wireguard_error_empty">The configuration is empty.</string>
+    <string name="wireguard_error_missing_private_key">Missing PrivateKey in [Interface].</string>
+    <string name="wireguard_error_invalid_private_key">The PrivateKey is invalid.</string>
+    <string name="wireguard_error_missing_address">Missing Address in [Interface].</string>
+    <string name="wireguard_error_invalid_address">The interface address is invalid.</string>
+    <string name="wireguard_error_missing_public_key">Missing PublicKey in [Peer].</string>
+    <string name="wireguard_error_invalid_public_key">The peer PublicKey is invalid.</string>
+    <string name="wireguard_error_invalid_preshared_key">The PresharedKey is invalid.</string>
+    <string name="wireguard_error_missing_endpoint">Missing Endpoint in [Peer].</string>
+    <string name="wireguard_error_invalid_endpoint">The endpoint must be in host:port format.</string>
+    <string name="wireguard_error_invalid_allowed_ips">An AllowedIPs entry is invalid.</string>
     <string name="wireguard_import_success">Profile imported</string>
     <string name="wireguard_import_failure">Import failed: %1$s</string>
     <string name="wireguard_test_success">%1$s</string>
@@ -338,6 +351,7 @@
     <string name="database_import">Import custom CSV or JSON</string>
     <string name="database_import_success">Imported %1$d cards</string>
     <string name="database_import_failure">Import failed: %1$s</string>
+    <string name="database_import_empty">The selected file is empty.</string>
     <string name="database_cache_count">%1$d cached cards</string>
     <string name="database_last_sync">Last sync: %1$s</string>
     <string name="database_never_synced">Never synced</string>
