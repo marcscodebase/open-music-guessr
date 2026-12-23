@@ -62,6 +62,10 @@ class OnboardingViewModel @Inject constructor(
         _uiState.update { it.copy(step = step) }
     }
 
+    fun selectSource(sourceId: String) {
+        viewModelScope.launch { userPreferencesStore.setActiveSourceId(sourceId) }
+    }
+
     fun complete(onDone: () -> Unit) {
         viewModelScope.launch {
             userPreferencesStore.setOnboardingCompleted(true)

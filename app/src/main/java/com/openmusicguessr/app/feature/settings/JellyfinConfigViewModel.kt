@@ -3,6 +3,7 @@ package com.openmusicguessr.app.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.openmusicguessr.app.core.datastore.SourceConfigStore
+import com.openmusicguessr.app.core.datastore.UserPreferencesStore
 import com.openmusicguessr.app.core.model.JellyfinAuthMode
 import com.openmusicguessr.app.core.model.JellyfinConfig
 import com.openmusicguessr.app.core.model.StreamingQuality
@@ -52,6 +53,7 @@ enum class JellyfinConfigError {
 class JellyfinConfigViewModel @Inject constructor(
     private val source: JellyfinMusicSource,
     private val sourceConfigStore: SourceConfigStore,
+    private val userPreferencesStore: UserPreferencesStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(JellyfinUiState())
@@ -146,6 +148,8 @@ class JellyfinConfigViewModel @Inject constructor(
                                 serverId = session.serverId,
                                 serverName = session.serverName,
                             )
+                            userPreferencesStore.setActiveSourceId("jellyfin")
+                            userPreferencesStore.setActiveSourceId("jellyfin")
                             _uiState.update { it.copy(signedIn = true, saved = true, busy = false) }
                             loadScopes()
                             testConnection()
@@ -180,6 +184,8 @@ class JellyfinConfigViewModel @Inject constructor(
                                 serverId = session.serverId,
                                 serverName = session.serverName,
                             )
+                            userPreferencesStore.setActiveSourceId("jellyfin")
+                            userPreferencesStore.setActiveSourceId("jellyfin")
                             _uiState.update { it.copy(signedIn = true, saved = true, busy = false) }
                             loadScopes()
                             testConnection()

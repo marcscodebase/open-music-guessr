@@ -137,7 +137,7 @@ func (p *localAuthProxy) isAuthorized(r *http.Request) bool {
 
 func (p *localAuthProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !p.isAuthorized(r) {
-		w.Header().Set("Proxy-Authenticate", `Basic realm="overtone-wg"`)
+		w.Header().Set("Proxy-Authenticate", `Basic realm="open-music-guessr"`)
 		http.Error(w, "Proxy authentication required", http.StatusProxyAuthRequired)
 		return
 	}

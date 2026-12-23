@@ -72,7 +72,10 @@ fun OnboardingScreen(
                 when (state.step) {
                     1 -> LanguageStep(onSelect = viewModel::selectLanguage)
                     2 -> SourceStep(
-                        onConfigure = onConfigureSource,
+                        onConfigure = { sourceId ->
+                            viewModel.selectSource(sourceId)
+                            onConfigureSource(sourceId)
+                        },
                         onOpenWireGuard = onOpenWireGuard,
                         onSkip = viewModel::next,
                     )

@@ -177,6 +177,7 @@ class HitsterAudioPlayer @Inject constructor(
         revealedTitle = null
         revealedArtist = null
         revealedArtwork = null
+        revealedMetadata = null
         player.volume = 1f
         okHttpDataSourceFactory.setDefaultRequestProperties(headers)
         val metadata = MediaMetadata.Builder()
@@ -226,7 +227,6 @@ class HitsterAudioPlayer @Inject constructor(
     override fun seekTo(positionMs: Long) {
         val target = positionMs.coerceAtLeast(0L)
         player.seekTo(target)
-        clipStartPositionMs = target
         player.volume = 1f
         _snapshot.value = _snapshot.value.copy(
             positionMs = target,
@@ -235,6 +235,7 @@ class HitsterAudioPlayer @Inject constructor(
     }
 
     override fun restart(startPositionMs: Long) {
+        clipStartPositionMs = startPositionMs
         seekTo(startPositionMs)
         player.play()
     }

@@ -227,6 +227,7 @@ class PlayerViewModel @Inject constructor(
         val configured = buildList {
             sourceRegistry.get(preferences.activeSourceId)?.let(::add)
             preferences.fallbackSourceIds.forEach { id -> sourceRegistry.get(id)?.let(::add) }
+            sourceRegistry.all().forEach(::add)
         }.distinctBy { it.id }
         if (configured.isEmpty()) {
             _uiState.update { it.copy(errorKind = PlayerErrorKind.SOURCE) }

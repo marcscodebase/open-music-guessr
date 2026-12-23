@@ -3,6 +3,7 @@ package com.openmusicguessr.app.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.openmusicguessr.app.core.datastore.SourceConfigStore
+import com.openmusicguessr.app.core.datastore.UserPreferencesStore
 import com.openmusicguessr.app.core.model.NavidromeConfig
 import com.openmusicguessr.app.core.model.NavidromeFormat
 import com.openmusicguessr.app.core.network.ServerUrlNormalizer
@@ -50,6 +51,7 @@ data class NavidromeUiState(
 class NavidromeConfigViewModel @Inject constructor(
     private val source: NavidromeMusicSource,
     private val sourceConfigStore: SourceConfigStore,
+    private val userPreferencesStore: UserPreferencesStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NavidromeUiState())
@@ -119,6 +121,7 @@ class NavidromeConfigViewModel @Inject constructor(
                     onSuccess = {
                         sourceConfigStore.setNavidromePassword(state.password)
                         persist(state.copy(serverUrl = normalized, password = ""))
+                        userPreferencesStore.setActiveSourceId("navidrome")
                         _uiState.update { it.copy(signedIn = true, saved = true, busy = false) }
                         loadPlaylists()
                         testConnection()

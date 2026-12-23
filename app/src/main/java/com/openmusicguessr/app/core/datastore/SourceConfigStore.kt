@@ -61,11 +61,6 @@ class SourceConfigStore @Inject constructor(
     suspend fun setJellyfinApiKey(apiKey: String?) =
         secureCredentialStore.put(CRED_JELLYFIN_API_KEY, apiKey)
 
-    suspend fun getJellyfinPassword(): String? = secureCredentialStore.get(CRED_JELLYFIN_PASSWORD)
-
-    suspend fun setJellyfinPassword(password: String?) =
-        secureCredentialStore.put(CRED_JELLYFIN_PASSWORD, password)
-
     suspend fun getNavidromeConfig(): NavidromeConfig = navidromeConfig.first()
 
     suspend fun saveNavidromeConfig(config: NavidromeConfig) = edit { prefs ->

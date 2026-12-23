@@ -155,6 +155,7 @@ class ScannerViewModel @Inject constructor(
         val candidates = buildList {
             sourceRegistry.get(preferences.activeSourceId)?.let(::add)
             preferences.fallbackSourceIds.forEach { id -> sourceRegistry.get(id)?.let(::add) }
+            sourceRegistry.all().forEach(::add)
         }.distinctBy { it.id }
         return candidates.firstOrNull { source ->
             runCatching { source.isConfigured.first() }.getOrDefault(false)

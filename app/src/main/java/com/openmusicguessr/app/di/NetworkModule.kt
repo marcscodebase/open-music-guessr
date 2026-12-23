@@ -62,6 +62,8 @@ object NetworkModule {
     @PublicMetadataClient
     fun providePublicMetadataClient(): OkHttpClient = OkHttpClient.Builder()
         .proxy(Proxy.NO_PROXY)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .addInterceptor(HttpsOnlyInterceptor())
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
