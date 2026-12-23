@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.openmusicguessr.app.R
+import com.openmusicguessr.app.core.common.ErrorSanitizer
 import com.openmusicguessr.app.core.model.NavidromeFormat
 import com.openmusicguessr.app.core.source.api.SourceScopeFilter
 
@@ -177,10 +178,10 @@ fun NavidromeConfigScreen(
                         stringResource(R.string.navidrome_credentials_required)
 
                     NavidromeConfigError.LOGIN_FAILED ->
-                        stringResource(R.string.navidrome_login_failed, state.errorDetail.orEmpty())
+                        stringResource(R.string.navidrome_login_failed, ErrorSanitizer.sanitize(state.errorDetail).orEmpty())
 
                     NavidromeConfigError.CONNECTION_FAILED ->
-                        stringResource(R.string.navidrome_test_failure, state.errorDetail.orEmpty())
+                        stringResource(R.string.navidrome_test_failure, ErrorSanitizer.sanitize(state.errorDetail).orEmpty())
                 }
                 Text(
                     text = message,

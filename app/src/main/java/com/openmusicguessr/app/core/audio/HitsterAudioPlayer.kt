@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import javax.inject.Inject
@@ -40,6 +41,7 @@ import javax.inject.Singleton
  * in-process MediaSession whose metadata is anonymized until [setRevealedMetadata] is called.
  * No MediaSessionService/foreground service is used, keeping v1 permission-free.
  */
+@androidx.media3.common.util.UnstableApi
 @Singleton
 class HitsterAudioPlayer @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -68,12 +70,24 @@ class HitsterAudioPlayer @Inject constructor(
     @Volatile
     private var revealedMetadata: MediaMetadata? = null
 
+    private val sessionListeners = CopyOnWriteArrayList<Player.Listener>()
+
     /**
      * MediaSession-facing view of the player. The underlying ExoPlayer item stays anonymized
      * forever; after an explicit reveal this overlay exposes real metadata without replacing the
      * media item (which would re-open the stream and interrupt playback).
      */
     private val sessionPlayer = object : ForwardingPlayer(player) {
+        override fun addListener(listener: Player.Listener) {
+            sessionListeners += listener
+            super.addListener(listener)
+        }
+
+        override fun removeListener(listener: Player.Listener) {
+            sessionListeners -= listener
+            super.removeListener(listener)
+        }
+
         override fun getMediaMetadata(): MediaMetadata =
             revealedMetadata ?: super.getMediaMetadata()
 
@@ -229,14 +243,17 @@ class HitsterAudioPlayer @Inject constructor(
         revealedTitle = title
         revealedArtist = artist
         revealedArtwork = artworkUrl
-        revealedMetadata = MediaMetadata.Builder()
+        val metadata = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setArtworkUri(artworkUrl?.let { android.net.Uri.parse(it) })
             .build()
-        // Nudge the session to republish metadata; seeking to the current position does not
-        // re-prepare the stream, so playback continues seamlessly.
-        if (player.mediaItemCount > 0) player.seekTo(player.currentPosition)
+        revealedMetadata = metadata
+        // Republish through the session listener without touching the prepared media item, so
+        // playback continues seamlessly while the lockscreen/AVRCP metadata updates.
+        sessionListeners.forEach { listener ->
+            runCatching { listener.onMediaMetadataChanged(metadata) }
+        }
     }
 
     override fun setClip(clipDurationMs: Long?) {
@@ -281,10 +298,13 @@ class HitsterAudioPlayer @Inject constructor(
         val wasPlaying = player.isPlaying
         val position = player.currentPosition
         val originalClipStart = clipStartPositionMs
+        val savedTitle = revealedTitle
+        val savedArtist = revealedArtist
+        val savedArtwork = revealedArtwork
         prepare(uri, lastHeaders, position)
         clipStartPositionMs = originalClipStart
-        revealedTitle?.let { title ->
-            setRevealedMetadata(title, revealedArtist.orEmpty(), revealedArtwork)
+        if (savedTitle != null) {
+            setRevealedMetadata(savedTitle, savedArtist.orEmpty(), savedArtwork)
         }
         if (wasPlaying) play()
     }

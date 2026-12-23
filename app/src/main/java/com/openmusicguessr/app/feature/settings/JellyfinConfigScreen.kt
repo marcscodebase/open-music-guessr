@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.openmusicguessr.app.R
+import com.openmusicguessr.app.core.common.ErrorSanitizer
 import com.openmusicguessr.app.core.model.JellyfinAuthMode
 import com.openmusicguessr.app.core.model.StreamingQuality
 import com.openmusicguessr.app.core.source.api.SourceScopeFilter
@@ -209,10 +210,10 @@ fun JellyfinConfigScreen(
                         stringResource(R.string.jellyfin_api_key_required)
 
                     JellyfinConfigError.LOGIN_FAILED ->
-                        stringResource(R.string.jellyfin_login_failed, state.errorDetail.orEmpty())
+                        stringResource(R.string.jellyfin_login_failed, ErrorSanitizer.sanitize(state.errorDetail).orEmpty())
 
                     JellyfinConfigError.CONNECTION_FAILED ->
-                        stringResource(R.string.jellyfin_test_failure, state.errorDetail.orEmpty())
+                        stringResource(R.string.jellyfin_test_failure, ErrorSanitizer.sanitize(state.errorDetail).orEmpty())
                 }
                 Text(
                     text = message,

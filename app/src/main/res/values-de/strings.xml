@@ -18,6 +18,7 @@
     <string name="action_configure">Einrichten</string>
     <string name="status_loading">Wird geladen…</string>
     <string name="status_error">Etwas ist schiefgelaufen</string>
+    <string name="value_unknown">Unbekannt</string>
     <string name="status_unknown">Unbekannt</string>
     <string name="not_configured">Nicht eingerichtet</string>
     <string name="copied_to_clipboard">In die Zwischenablage kopiert</string>
@@ -178,6 +179,7 @@
     <string name="scanner_torch_on">Taschenlampe an</string>
     <string name="scanner_torch_off">Taschenlampe aus</string>
     <string name="scanner_manual_entry">Karte manuell eingeben</string>
+    <string name="scanner_camera_error">Kamerafehler. Bitte versuche es erneut.</string>
     <string name="scanner_permission_title">Kamerazugriff nötig</string>
     <string name="scanner_permission_body">Erlaube den Kamerazugriff, um Hitster-Karten zu scannen.</string>
     <string name="scanner_permission_settings_body">Der Kamerazugriff wurde dauerhaft verweigert. Aktiviere ihn in den App-Einstellungen.</string>

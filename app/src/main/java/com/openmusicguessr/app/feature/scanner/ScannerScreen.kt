@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.openmusicguessr.app.R
+import com.openmusicguessr.app.core.common.ErrorSanitizer
 import com.openmusicguessr.app.core.model.EditionInfo
 import com.openmusicguessr.app.core.model.TriggerMode
 import com.openmusicguessr.app.ui.components.KeepScreenOn
@@ -484,7 +485,10 @@ private fun ResolveErrorSheet(
                     state.reason == ScannerFailure.NOT_FOUND -> stringResource(R.string.scanner_error_not_found)
                     state.reason == ScannerFailure.OFFLINE -> stringResource(R.string.scanner_error_network)
                     state.reason == ScannerFailure.NO_SOURCE -> stringResource(R.string.scanner_no_source_configured)
-                    else -> stringResource(R.string.scanner_error_generic, state.detail.orEmpty())
+                    else -> stringResource(
+                        R.string.scanner_error_generic,
+                        ErrorSanitizer.sanitize(state.detail).orEmpty(),
+                    )
                 },
                 style = MaterialTheme.typography.bodyLarge,
             )

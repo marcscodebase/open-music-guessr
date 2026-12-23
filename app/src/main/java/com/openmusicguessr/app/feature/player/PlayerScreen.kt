@@ -349,7 +349,7 @@ fun PlayerScreen(
                             color = MaterialTheme.colorScheme.secondary,
                         )
                         Text(
-                            text = info.year?.toString() ?: "—",
+                            text = info.year?.toString() ?: stringResource(R.string.value_unknown),
                             style = MaterialTheme.typography.displayMedium,
                         )
                         Text(

@@ -36,6 +36,11 @@ data class WireGuardConfig(
     val allowedIpsDisplay: String
         get() = allowedIps.joinToString(", ")
 
+    /** Never expose private/preshared keys through accidental logging or crash reports. */
+    override fun toString(): String =
+        "WireGuardConfig(profileName=$profileName, endpoint=$endpoint, " +
+            "addresses=$addressesDisplay, dns=$dnsDisplay, allowedIps=$allowedIpsDisplay, mtu=$mtu)"
+
     companion object {
         const val DEFAULT_MTU = 1280
         const val DEFAULT_KEEPALIVE_SEC = 25

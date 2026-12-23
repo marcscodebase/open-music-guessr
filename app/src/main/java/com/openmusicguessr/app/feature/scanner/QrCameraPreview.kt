@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.openmusicguessr.app.R
 import java.util.concurrent.Executors
 
 /**
@@ -71,9 +72,11 @@ fun QrCameraPreview(
         val providerFuture = ProcessCameraProvider.getInstance(context)
         val executor = Executors.newSingleThreadExecutor()
         var provider: ProcessCameraProvider? = null
+        var disposed = false
 
         providerFuture.addListener(
             {
+                if (disposed) return@addListener
                 try {
                     val resolved = providerFuture.get()
                     provider = resolved
@@ -92,14 +95,15 @@ fun QrCameraPreview(
                         preview,
                         analysis,
                     )
-                } catch (error: Throwable) {
-                    currentOnError(error.message ?: "Camera error")
+                } catch (_: Throwable) {
+                    if (!disposed) currentOnError(context.getString(R.string.scanner_camera_error))
                 }
             },
             ContextCompat.getMainExecutor(context),
         )
 
         onDispose {
+            disposed = true
             camera = null
             runCatching { provider?.unbindAll() }
             runCatching { executor.shutdown() }

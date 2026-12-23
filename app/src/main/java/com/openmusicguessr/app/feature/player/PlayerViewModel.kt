@@ -267,7 +267,7 @@ class PlayerViewModel @Inject constructor(
         audioPlayer.setClip(clipMs)
         audioPlayer.prepare(playback.uri, playback.headers, introSkipMs)
 
-        historyId = runCatching {
+        if (historyId == null) historyId = runCatching {
             playHistoryDao.insert(
                 PlayHistoryEntity(
                     sku = card?.sku.orEmpty(),

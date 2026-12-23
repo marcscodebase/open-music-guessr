@@ -10,6 +10,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
+@androidx.media3.common.util.UnstableApi
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AudioModule {

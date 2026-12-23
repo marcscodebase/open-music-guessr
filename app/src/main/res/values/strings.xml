@@ -18,6 +18,7 @@
     <string name="action_configure">Configure</string>
     <string name="status_loading">Loading…</string>
     <string name="status_error">Something went wrong</string>
+    <string name="value_unknown">Unknown</string>
     <string name="status_unknown">Unknown</string>
     <string name="not_configured">Not configured</string>
     <string name="copied_to_clipboard">Copied to clipboard</string>
@@ -178,6 +179,7 @@
     <string name="scanner_torch_on">Flashlight on</string>
     <string name="scanner_torch_off">Flashlight off</string>
     <string name="scanner_manual_entry">Enter card manually</string>
+    <string name="scanner_camera_error">Camera error. Please try again.</string>
     <string name="scanner_permission_title">Camera access needed</string>
     <string name="scanner_permission_body">To scan Hitster cards, allow camera access.</string>
     <string name="scanner_permission_settings_body">Camera access was denied permanently. Enable it in the app settings.</string>

@@ -18,6 +18,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Short-lived preview player used in the track candidate sheet and edition verifier. */
+@androidx.media3.common.util.UnstableApi
 @Singleton
 class PreviewAudioPlayer @Inject constructor(
     @param:ApplicationContext private val context: Context,
