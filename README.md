@@ -7,7 +7,7 @@ Open-source, spoiler-free Android music guessing game companion compatible with 
 - **Official Hitster QR Code Scanning & Hybrid Resolution**: Scans Hitster card QR codes (`hitstergame.com` URLs with or without SKU, legacy numeric codes, Spotify URLs, and custom Open Music Guessr codes) using CameraX + ZXing (100% FOSS, no Google Play Services / ML Kit required). Cards resolve through four layers: direct codes, the encrypted Room cache, bundled offline mapping datasets (MIT-licensed, including *Hitster Deutschland Rock* with 308 cards), and a login-free live fallback (`gameset_database.json` plus public Spotify embed metadata).
 - **Modular Audio Sources**: Pluggable `MusicSource` architecture (Hilt `@IntoSet`) so backends can be added without touching UI or game logic. Included backends:
   - **Local Android Music Library** (MediaStore, folder and minimum-duration filters)
-  - **Jellyfin** media server streaming (password or API-key login, library/playlist scopes, direct or transcoded audio)
+  - **Jellyfin** media server streaming (username/password or Quick Connect login, library/playlist scopes, direct or transcoded audio)
   - **Navidrome / Subsonic** media server streaming (salted-MD5 auth, playlist filter, raw or transcoded audio)
 - **Spoiler-Free DJ Flow**:
   - Playback triggers: **gyrosensor flip-to-play**, **3-second countdown**, and **instant**
@@ -30,7 +30,7 @@ Open-source, spoiler-free Android music guessing game companion compatible with 
 ## Security & Privacy
 
 - No analytics, no telemetry, no third-party ad SDKs.
-- Server credentials (Jellyfin token/API key, Navidrome password) and WireGuard private/preshared keys are encrypted with a non-exportable Android Keystore AES-256-GCM key.
+- Server credentials (Jellyfin access token, Navidrome password) and WireGuard private/preshared keys are encrypted with a non-exportable Android Keystore AES-256-GCM key.
 - `android:allowBackup="false"` prevents stale Keystore bindings after a device restore.
 - Public metadata requests are restricted to HTTPS and never routed through WireGuard.
 - WireGuard `ALWAYS` mode fails closed when the tunnel is unavailable.

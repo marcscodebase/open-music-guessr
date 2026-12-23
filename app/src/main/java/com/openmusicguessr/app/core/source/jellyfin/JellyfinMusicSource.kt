@@ -5,7 +5,6 @@ import com.openmusicguessr.app.R
 import com.openmusicguessr.app.core.common.AppDispatcher
 import com.openmusicguessr.app.core.common.Dispatcher
 import com.openmusicguessr.app.core.datastore.SourceConfigStore
-import com.openmusicguessr.app.core.model.JellyfinAuthMode
 import com.openmusicguessr.app.core.model.JellyfinConfig
 import com.openmusicguessr.app.core.model.SourceAvailability
 import com.openmusicguessr.app.core.model.SourceStatus
@@ -28,9 +27,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
@@ -38,7 +39,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.util.UUID
+import okhttp3.Response
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,13 +49,31 @@ import javax.inject.Singleton
 data class JellyfinSession(
     val accessToken: String,
     val userId: String,
+    val userName: String? = null,
     val serverId: String? = null,
     val serverName: String? = null,
     val serverVersion: String? = null,
 ) {
     override fun toString(): String =
-        "JellyfinSession(userId=$userId, serverId=$serverId, serverName=$serverName, accessToken=[redacted])"
+        "JellyfinSession(userId=$userId, userName=$userName, serverId=$serverId, " +
+            "serverName=$serverName, accessToken=[redacted])"
 }
+
+/**
+ * Pending Quick Connect pairing: [code] is the 6 digit code the user types into Jellyfin's
+ * dashboard, [secret] is only used by this device to poll and redeem the pairing.
+ */
+data class JellyfinQuickConnectRequest(
+    val secret: String,
+    val code: String,
+) {
+    override fun toString(): String = "JellyfinQuickConnectRequest(code=$code, secret=[redacted])"
+}
+
+class JellyfinQuickConnectDisabledException :
+    IllegalStateException("Quick Connect is disabled on this server")
+
+class JellyfinInvalidUrlException : IllegalArgumentException("Invalid server URL")
 
 @Serializable
 private data class JellyfinAuthResponse(
@@ -72,6 +93,13 @@ private data class JellyfinPublicInfo(
     @SerialName("Id") val id: String? = null,
     @SerialName("ServerName") val serverName: String? = null,
     @SerialName("Version") val version: String? = null,
+)
+
+@Serializable
+private data class JellyfinQuickConnectState(
+    @SerialName("Secret") val secret: String? = null,
+    @SerialName("Code") val code: String? = null,
+    @SerialName("Authenticated") val authenticated: Boolean = false,
 )
 
 @Serializable
@@ -117,72 +145,152 @@ class JellyfinMusicSource @Inject constructor(
     private val _status = MutableStateFlow(SourceStatus())
     override val status: StateFlow<SourceStatus> = _status.asStateFlow()
 
+    /**
+     * A stored server + user id is not enough: sessions created with the removed API-key auth mode
+     * have no access token any more, so the source must look unconfigured and ask for a new login
+     * instead of failing every request with "Not signed in".
+     */
     override val isConfigured: Flow<Boolean> = sourceConfigStore.jellyfinConfig
-        .map { it.isConfigured }
+        .map { config ->
+            config.isConfigured && !sourceConfigStore.getJellyfinAccessToken().isNullOrBlank()
+        }
+
+    /**
+     * Shorter timeouts for the pre-login reachability probes; the shared client has no call
+     * timeout because Media3 streams long tracks through it.
+     */
+    private val probeClient: OkHttpClient by lazy {
+        client.newBuilder()
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(4, TimeUnit.SECONDS)
+            .callTimeout(7, TimeUnit.SECONDS)
+            .build()
+    }
+
+    /**
+     * Accepts server URLs with or without an explicit scheme. Without a scheme, HTTPS is probed
+     * first and plain HTTP is used as fallback, so LAN users never have to type `http://`.
+     */
+    suspend fun resolveServerUrl(raw: String): Result<String> = withContext(ioDispatcher) {
+        runCatching {
+            val candidates = ServerUrlNormalizer.candidates(raw)
+            if (candidates.isEmpty()) throw JellyfinInvalidUrlException()
+            if (candidates.size == 1) return@runCatching candidates.first()
+            candidates.firstOrNull { candidate -> fetchPublicInfo(candidate, probeClient) != null }
+                ?: error("Server not reachable")
+        }
+    }
 
     suspend fun signInWithPassword(
         serverUrl: String,
         username: String,
         password: String,
+        deviceId: String = "",
     ): Result<JellyfinSession> = withContext(ioDispatcher) {
         runCatching {
-            val baseUrl = ServerUrlNormalizer.normalize(serverUrl)
-                ?: error("Invalid server URL")
-            val deviceId = UUID.randomUUID().toString()
+            val baseUrl = requireServerUrl(serverUrl)
+            val device = deviceOf(deviceId)
             val body = buildJsonObject {
                 put("Username", username)
                 put("Pw", password)
             }
             val request = Request.Builder()
                 .url(ServerUrlNormalizer.join(baseUrl, "Users/AuthenticateByName"))
-                .header("X-Emby-Authorization", embyAuthorization(deviceId))
+                .withMediaServerAuth(device)
                 .header("Content-Type", "application/json")
-                .post(json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), body).toRequestBody(JSON_MEDIA_TYPE))
+                .post(
+                    json.encodeToString(JsonObject.serializer(), body)
+                        .toRequestBody(JSON_MEDIA_TYPE),
+                )
                 .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) error("HTTP ${response.code}")
-                val parsed = json.decodeFromString(
-                    JellyfinAuthResponse.serializer(),
-                    response.body?.string().orEmpty(),
-                )
-                val token = parsed.accessToken?.takeIf { it.isNotBlank() }
-                    ?: error("No access token returned")
-                val userId = parsed.user?.id?.takeIf { it.isNotBlank() }
-                    ?: error("No user id returned")
-                JellyfinSession(
-                    accessToken = token,
-                    userId = userId,
-                    serverId = parsed.serverId,
-                    serverName = null,
-                )
-            }
+            val parsed = executeJson(request, JellyfinAuthResponse.serializer())
+            val publicInfo = fetchPublicInfo(baseUrl, probeClient)
+            JellyfinSession(
+                accessToken = parsed.accessToken?.takeIf { it.isNotBlank() }
+                    ?: error("No access token returned"),
+                userId = parsed.user?.id?.takeIf { it.isNotBlank() }
+                    ?: error("No user id returned"),
+                userName = parsed.user.name,
+                serverId = parsed.serverId ?: publicInfo?.id,
+                serverName = publicInfo?.serverName,
+                serverVersion = publicInfo?.version,
+            )
         }
     }
 
-    suspend fun signInWithApiKey(
+    /** Creates a pairing code that the user approves in the Jellyfin dashboard. */
+    suspend fun initiateQuickConnect(
         serverUrl: String,
-        apiKey: String,
-    ): Result<JellyfinSession> = withContext(ioDispatcher) {
+        deviceId: String = "",
+    ): Result<JellyfinQuickConnectRequest> = withContext(ioDispatcher) {
         runCatching {
-            val baseUrl = ServerUrlNormalizer.normalize(serverUrl)
-                ?: error("Invalid server URL")
-            val deviceId = UUID.randomUUID().toString()
-            val userRequest = Request.Builder()
-                .url(ServerUrlNormalizer.join(baseUrl, "Users/Me"))
-                .header("X-Emby-Authorization", embyAuthorization(deviceId))
-                .header("X-Emby-Token", apiKey)
+            val baseUrl = requireServerUrl(serverUrl)
+            if (!quickConnectEnabled(baseUrl)) throw JellyfinQuickConnectDisabledException()
+            val request = Request.Builder()
+                .url(ServerUrlNormalizer.join(baseUrl, "QuickConnect/Initiate"))
+                .withMediaServerAuth(deviceOf(deviceId))
+                .post(EMPTY_JSON_BODY)
+                .build()
+            val parsed = executeJson(request, JellyfinQuickConnectState.serializer())
+            JellyfinQuickConnectRequest(
+                secret = parsed.secret?.takeIf { it.isNotBlank() }
+                    ?: error("No Quick Connect secret returned"),
+                code = parsed.code?.takeIf { it.isNotBlank() }
+                    ?: error("No Quick Connect code returned"),
+            )
+        }
+    }
+
+    /** Returns true as soon as the pairing code was approved in the Jellyfin dashboard. */
+    suspend fun pollQuickConnect(
+        serverUrl: String,
+        secret: String,
+        deviceId: String = "",
+    ): Result<Boolean> = withContext(ioDispatcher) {
+        runCatching {
+            val baseUrl = requireServerUrl(serverUrl)
+            // Jellyfin mandates the pairing secret as a query parameter (`[FromQuery] secret`).
+            // It is short-lived and not the access token, so it never grants library access.
+            val url = ServerUrlNormalizer.join(
+                baseUrl,
+                "QuickConnect/Connect?Secret=${URLEncoder.encode(secret, Charsets.UTF_8.name())}",
+            )
+            val request = Request.Builder()
+                .url(url)
+                .withMediaServerAuth(deviceOf(deviceId))
                 .get()
                 .build()
-            val user = client.newCall(userRequest).execute().use { response ->
-                if (!response.isSuccessful) error("HTTP ${response.code}")
-                json.decodeFromString(JellyfinUserDto.serializer(), response.body?.string().orEmpty())
-            }
-            val userId = user.id?.takeIf { it.isNotBlank() } ?: error("No user id returned")
-            val publicInfo = fetchPublicInfo(baseUrl)
+            executeJson(request, JellyfinQuickConnectState.serializer()).authenticated
+        }
+    }
+
+    /** Exchanges an approved Quick Connect secret for a real access token + user id. */
+    suspend fun authenticateWithQuickConnect(
+        serverUrl: String,
+        secret: String,
+        deviceId: String = "",
+    ): Result<JellyfinSession> = withContext(ioDispatcher) {
+        runCatching {
+            val baseUrl = requireServerUrl(serverUrl)
+            val body = buildJsonObject { put("Secret", secret) }
+            val request = Request.Builder()
+                .url(ServerUrlNormalizer.join(baseUrl, "Users/AuthenticateWithQuickConnect"))
+                .withMediaServerAuth(deviceOf(deviceId))
+                .header("Content-Type", "application/json")
+                .post(
+                    json.encodeToString(JsonObject.serializer(), body)
+                        .toRequestBody(JSON_MEDIA_TYPE),
+                )
+                .build()
+            val parsed = executeJson(request, JellyfinAuthResponse.serializer())
+            val publicInfo = fetchPublicInfo(baseUrl, probeClient)
             JellyfinSession(
-                accessToken = apiKey,
-                userId = userId,
-                serverId = publicInfo?.id,
+                accessToken = parsed.accessToken?.takeIf { it.isNotBlank() }
+                    ?: error("No access token returned"),
+                userId = parsed.user?.id?.takeIf { it.isNotBlank() }
+                    ?: error("No user id returned"),
+                userName = parsed.user.name,
+                serverId = parsed.serverId ?: publicInfo?.id,
                 serverName = publicInfo?.serverName,
                 serverVersion = publicInfo?.version,
             )
@@ -198,7 +306,7 @@ class JellyfinMusicSource @Inject constructor(
         }
         runCatching {
             val publicInfo = fetchPublicInfo(config.serverUrl)
-            val token = tokenFor(config)
+            val token = tokenFor()
                 ?: error("Not signed in")
             val counts = fetchCounts(config, token)
             val info = buildString {
@@ -225,7 +333,7 @@ class JellyfinMusicSource @Inject constructor(
             runCatching {
                 val config = sourceConfigStore.getJellyfinConfig()
                 val userId = config.userId ?: error("Not signed in")
-                val token = tokenFor(config) ?: error("Not signed in")
+                val token = tokenFor() ?: error("Not signed in")
                 val searchTerm = listOf(query.artist, query.title)
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
@@ -249,7 +357,7 @@ class JellyfinMusicSource @Inject constructor(
                 // Always search inside the user's scope first.
                 var parsed = json.decodeFromString(
                     JellyfinItemsResponse.serializer(),
-                    execute(itemsUrl(includeScope = true), token),
+                    execute(itemsUrl(includeScope = true), config, token),
                 )
                 if (parsed.items.isEmpty() &&
                     config.searchWholeServerFallback &&
@@ -258,7 +366,7 @@ class JellyfinMusicSource @Inject constructor(
                     // Explicit opt-in: only when the scoped search found nothing.
                     parsed = json.decodeFromString(
                         JellyfinItemsResponse.serializer(),
-                        execute(itemsUrl(includeScope = false), token),
+                        execute(itemsUrl(includeScope = false), config, token),
                     )
                 }
                 parsed.items.mapNotNull { it.toTrack() }
@@ -269,14 +377,14 @@ class JellyfinMusicSource @Inject constructor(
         runCatching {
             val config = sourceConfigStore.getJellyfinConfig()
             val userId = config.userId ?: error("Not signed in")
-            val token = tokenFor(config) ?: error("Not signed in")
+            val token = tokenFor() ?: error("Not signed in")
             val url = HttpUrl.Builder()
                 .scheme(scheme(config.serverUrl))
                 .host(host(config.serverUrl))
                 .port(port(config.serverUrl))
                 .encodedPath(basePath(config.serverUrl) + "/Users/$userId/Items/$trackId")
                 .build()
-            val body = execute(url, token)
+            val body = execute(url, config, token)
             json.decodeFromString(JellyfinItemDto.serializer(), body).toTrack()
         }
     }
@@ -286,12 +394,11 @@ class JellyfinMusicSource @Inject constructor(
             runCatching {
                 val config = sourceConfigStore.getJellyfinConfig()
                 val userId = config.userId ?: error("Not signed in")
-                val token = tokenFor(config) ?: error("Not signed in")
+                val token = tokenFor() ?: error("Not signed in")
                 val builder = HttpUrl.Builder()
                     .scheme(scheme(config.serverUrl))
                     .host(host(config.serverUrl))
                     .port(port(config.serverUrl))
-                    .addQueryParameter("api_key", token)
 
                 if (config.quality == StreamingQuality.DIRECT) {
                     builder.encodedPath(basePath(config.serverUrl) + "/Audio/$trackId/stream")
@@ -299,7 +406,7 @@ class JellyfinMusicSource @Inject constructor(
                 } else {
                     builder.encodedPath(basePath(config.serverUrl) + "/Audio/$trackId/universal")
                         .addQueryParameter("UserId", userId)
-                        .addQueryParameter("DeviceId", config.deviceId.ifBlank { "open-music-guessr" })
+                        .addQueryParameter("DeviceId", deviceOf(config.deviceId))
                         .addQueryParameter("MaxStreamingBitrate", config.quality.maxBitrateBps?.toString() ?: "128000")
                         .addQueryParameter(
                             "Container",
@@ -312,7 +419,12 @@ class JellyfinMusicSource @Inject constructor(
 
                 PlaybackMedia(
                     uri = builder.build().toString(),
-                    headers = mapOf("X-Emby-Token" to token),
+                    // Keep the token out of the URL: URLs surface in logs and MediaSession
+                    // metadata, and newer Jellyfin versions discourage query/legacy transports.
+                    headers = mapOf(
+                        "Authorization" to mediaBrowserAuthorization(deviceOf(config.deviceId), token),
+                        "X-Emby-Token" to token,
+                    ),
                     mimeTypeHint = "audio/*",
                     isLocal = false,
                 )
@@ -323,7 +435,7 @@ class JellyfinMusicSource @Inject constructor(
         runCatching {
             val config = sourceConfigStore.getJellyfinConfig()
             val userId = config.userId ?: error("Not signed in")
-            val token = tokenFor(config) ?: error("Not signed in")
+            val token = tokenFor() ?: error("Not signed in")
             val base = basePath(config.serverUrl)
 
             val viewsUrl = HttpUrl.Builder()
@@ -333,7 +445,7 @@ class JellyfinMusicSource @Inject constructor(
                 .encodedPath("$base/Users/$userId/Views")
                 .build()
             val views = runCatching {
-                json.decodeFromString(JellyfinItemsResponse.serializer(), execute(viewsUrl, token))
+                json.decodeFromString(JellyfinItemsResponse.serializer(), execute(viewsUrl, config, token))
             }.getOrDefault(JellyfinItemsResponse())
 
             val playlistsUrl = HttpUrl.Builder()
@@ -345,7 +457,7 @@ class JellyfinMusicSource @Inject constructor(
                 .addQueryParameter("Recursive", "true")
                 .build()
             val playlists = runCatching {
-                json.decodeFromString(JellyfinItemsResponse.serializer(), execute(playlistsUrl, token))
+                json.decodeFromString(JellyfinItemsResponse.serializer(), execute(playlistsUrl, config, token))
             }.getOrDefault(JellyfinItemsResponse())
 
             val libraries = views.items
@@ -370,21 +482,38 @@ class JellyfinMusicSource @Inject constructor(
         }
     }
 
-    private suspend fun tokenFor(config: JellyfinConfig): String? =
-        if (config.authMode == JellyfinAuthMode.API_KEY) {
-            sourceConfigStore.getJellyfinApiKey()
-        } else {
-            sourceConfigStore.getJellyfinAccessToken()
-        }
+    private suspend fun tokenFor(): String? = sourceConfigStore.getJellyfinAccessToken()
 
-    private fun fetchPublicInfo(serverUrl: String): JellyfinPublicInfo? = runCatching {
+    private fun fetchPublicInfo(
+        serverUrl: String,
+        http: OkHttpClient = client,
+    ): JellyfinPublicInfo? = runCatching {
         val url = ServerUrlNormalizer.join(serverUrl, "System/Info/Public")
-        val request = Request.Builder().url(url).get().build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("HTTP ${response.code}")
+        val request = Request.Builder()
+            .url(url)
+            .withMediaServerAuth(DEFAULT_DEVICE_ID)
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) error(response.errorMessage())
             json.decodeFromString(JellyfinPublicInfo.serializer(), response.body?.string().orEmpty())
         }
     }.getOrNull()
+
+    private fun quickConnectEnabled(baseUrl: String): Boolean {
+        val request = Request.Builder()
+            .url(ServerUrlNormalizer.join(baseUrl, "QuickConnect/Enabled"))
+            .withMediaServerAuth(DEFAULT_DEVICE_ID)
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        probeClient.newCall(request).execute().use { response ->
+            if (response.code == 404) return false
+            if (!response.isSuccessful) error(response.errorMessage())
+            return response.body?.string()?.trim().equals("true", ignoreCase = true)
+        }
+    }
 
     private fun fetchCounts(config: JellyfinConfig, token: String): Int? = runCatching {
         val userId = config.userId ?: return null
@@ -395,24 +524,69 @@ class JellyfinMusicSource @Inject constructor(
             .encodedPath(basePath(config.serverUrl) + "/Items/Counts")
             .addQueryParameter("userId", userId)
             .build()
-        json.decodeFromString(JellyfinCounts.serializer(), execute(url, token)).songCount
+        json.decodeFromString(JellyfinCounts.serializer(), execute(url, config, token)).songCount
     }.getOrNull()
 
-    private fun execute(url: HttpUrl, token: String): String {
+    private fun execute(url: HttpUrl, config: JellyfinConfig, token: String): String {
         val request = Request.Builder()
             .url(url)
-            .header("X-Emby-Authorization", embyAuthorization("open-music-guessr"))
-            .header("X-Emby-Token", token)
+            .withMediaServerAuth(deviceOf(config.deviceId), token)
             .get()
             .build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("HTTP ${response.code}")
+            if (!response.isSuccessful) error(response.errorMessage())
             return response.body?.string().orEmpty()
         }
     }
 
-    private fun embyAuthorization(deviceId: String): String =
-        "MediaBrowser Client=\"OpenMusicGuessr\", Device=\"Android\", DeviceId=\"$deviceId\", Version=\"${BuildConfig.VERSION_NAME}\""
+    private fun <T> executeJson(request: Request, deserializer: DeserializationStrategy<T>): T {
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) error(response.errorMessage())
+            return json.decodeFromString(deserializer, response.body?.string().orEmpty())
+        }
+    }
+
+    private fun Response.errorMessage(): String {
+        val detail = runCatching { peekBody(512).string().trim() }.getOrNull().orEmpty()
+        return if (detail.isBlank()) "HTTP $code" else "HTTP $code: $detail"
+    }
+
+    /**
+     * Jellyfin 10.11+ (and 12) reject login requests that only carry the legacy
+     * `X-Emby-Authorization` header with HTTP 400, because authorization info is then missing
+     * `Client`/`Device`/`DeviceId`/`Version` and session creation throws an `ArgumentException`.
+     * The modern `Authorization` header is therefore always sent; the legacy header stays for
+     * older Jellyfin/Emby versions.
+     */
+    private fun Request.Builder.withMediaServerAuth(
+        deviceId: String,
+        token: String? = null,
+    ): Request.Builder {
+        val value = mediaBrowserAuthorization(deviceId, token)
+        return header("Authorization", value)
+            .header("X-Emby-Authorization", value)
+            .apply { if (!token.isNullOrBlank()) header("X-Emby-Token", token) }
+    }
+
+    private fun mediaBrowserAuthorization(deviceId: String, token: String? = null): String =
+        buildString {
+            append("MediaBrowser Client=\"OpenMusicGuessr\", Device=\"Android\", DeviceId=\"")
+            append(deviceId)
+            append("\", Version=\"")
+            append(BuildConfig.VERSION_NAME)
+            append('"')
+            if (!token.isNullOrBlank()) {
+                append(", Token=\"")
+                append(token)
+                append('"')
+            }
+        }
+
+    private fun requireServerUrl(raw: String): String =
+        ServerUrlNormalizer.normalize(raw) ?: throw JellyfinInvalidUrlException()
+
+    private fun deviceOf(deviceId: String): String =
+        deviceId.takeIf { it.isNotBlank() } ?: DEFAULT_DEVICE_ID
 
     private fun JellyfinItemDto.toTrack(): SourceTrack? {
         val itemId = id ?: return null
@@ -453,6 +627,8 @@ class JellyfinMusicSource @Inject constructor(
 
     companion object {
         const val ID = "jellyfin"
+        private const val DEFAULT_DEVICE_ID = "open-music-guessr"
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+        private val EMPTY_JSON_BODY = ByteArray(0).toRequestBody(JSON_MEDIA_TYPE)
     }
 }

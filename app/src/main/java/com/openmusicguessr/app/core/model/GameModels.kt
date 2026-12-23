@@ -91,4 +91,9 @@ data class PlaybackRequest(
     val isLocal: Boolean = false,
     val clipDurationMs: Long? = null,
     val introSkipMs: Long = 0L,
-)
+) {
+    /** Header values may contain access tokens; never print them. */
+    override fun toString(): String =
+        "PlaybackRequest(uri=${uri.substringBefore('?')}, headers=[redacted], isLocal=$isLocal, " +
+            "clipDurationMs=$clipDurationMs, introSkipMs=$introSkipMs)"
+}

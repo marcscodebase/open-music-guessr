@@ -2,10 +2,14 @@ package com.openmusicguessr.app.core.model
 
 import kotlinx.serialization.Serializable
 
+/**
+ * How the Jellyfin login is performed. API keys are intentionally not supported any more:
+ * Quick Connect (or username + password) keeps tokens bound to a user session.
+ */
 @Serializable
 enum class JellyfinAuthMode {
     PASSWORD,
-    API_KEY,
+    QUICK_CONNECT,
 }
 
 @Serializable

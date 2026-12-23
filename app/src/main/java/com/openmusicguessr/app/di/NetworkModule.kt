@@ -55,6 +55,8 @@ object NetworkModule {
         isLenient = true
         encodeDefaults = true
         explicitNulls = false
+        // Legacy configs may still contain removed enum values (e.g. the old API-key auth mode).
+        coerceInputValues = true
     }
 
     @Provides

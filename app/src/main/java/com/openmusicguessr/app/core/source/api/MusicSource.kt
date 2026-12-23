@@ -39,7 +39,15 @@ data class PlaybackMedia(
     val headers: Map<String, String> = emptyMap(),
     val mimeTypeHint: String? = null,
     val isLocal: Boolean = false,
-)
+) {
+    /**
+     * URIs may carry auth material as query parameters (e.g. Subsonic `t`/`s`/`p`) and headers
+     * may contain bearer tokens, so both are redacted from any log line.
+     */
+    override fun toString(): String =
+        "PlaybackMedia(uri=${uri.substringBefore('?')}, headers=[redacted], " +
+            "mimeTypeHint=$mimeTypeHint, isLocal=$isLocal)"
+}
 
 sealed interface ConnectionTestResult {
     data class Success(val serverInfo: String, val trackCount: Int? = null) : ConnectionTestResult

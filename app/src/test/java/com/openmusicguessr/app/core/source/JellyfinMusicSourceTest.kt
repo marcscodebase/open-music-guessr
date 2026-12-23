@@ -6,7 +6,9 @@ import com.openmusicguessr.app.core.model.SourceAvailability
 import com.openmusicguessr.app.core.model.StreamingQuality
 import com.openmusicguessr.app.core.source.api.ConnectionTestResult
 import com.openmusicguessr.app.core.source.api.ScopeKind
+import com.openmusicguessr.app.core.source.api.TrackSearchQuery
 import com.openmusicguessr.app.core.source.jellyfin.JellyfinMusicSource
+import com.openmusicguessr.app.core.source.jellyfin.JellyfinQuickConnectDisabledException
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +21,8 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -51,9 +55,21 @@ class JellyfinMusicSourceTest {
                         """{"AccessToken":"token-123","ServerId":"srv-1","User":{"Id":"user1","Name":"marc"}}""",
                     )
 
-                    path == "/Users/Me" -> MockResponse().setBody("""{"Id":"user1","Name":"marc"}""")
+                    path == "/Users/AuthenticateWithQuickConnect" -> MockResponse().setBody(
+                        """{"AccessToken":"token-qc","ServerId":"srv-1","User":{"Id":"user1","Name":"marc"}}""",
+                    )
+
+                    path == "/QuickConnect/Enabled" -> MockResponse().setBody("true")
+                    path == "/QuickConnect/Initiate" -> MockResponse().setBody(
+                        """{"Secret":"qc-secret","Code":"123456","Authenticated":false}""",
+                    )
+
+                    path == "/QuickConnect/Connect" -> MockResponse().setBody(
+                        """{"Secret":"qc-secret","Code":"123456","Authenticated":true}""",
+                    )
+
                     path == "/System/Info/Public" -> MockResponse().setBody(
-                        """{"Id":"srv-1","ServerName":"Home Jellyfin","Version":"10.9.11"}""",
+                        """{"Id":"srv-1","ServerName":"Home Jellyfin","Version":"10.11.6"}""",
                     )
 
                     path == "/Items/Counts" -> MockResponse().setBody("""{"SongCount":308}""")
@@ -104,29 +120,90 @@ class JellyfinMusicSourceTest {
     }
 
     @Test
-    fun `signs in with password and sends emby authorization header`() = runTest {
-        val result = source.signInWithPassword(config.serverUrl, "marc", "secret")
+    fun `signs in with password using modern authorization header`() = runTest {
+        val result = source.signInWithPassword(config.serverUrl, "marc", "secret", "device-1")
         assertTrue(result.isSuccess)
         val session = result.getOrThrow()
         assertEquals("token-123", session.accessToken)
         assertEquals("user1", session.userId)
+        assertEquals("marc", session.userName)
+        assertEquals("Home Jellyfin", session.serverName)
 
         val request = server.takeRequest()
         assertEquals("/Users/AuthenticateByName", request.path)
-        assertTrue(request.getHeader("X-Emby-Authorization")!!.contains("Client=\"OpenMusicGuessr\""))
+        // Jellyfin 10.11+/12 reject requests that only send the legacy header with HTTP 400.
+        val authorization = request.getHeader("Authorization").orEmpty()
+        assertTrue(authorization.startsWith("MediaBrowser "))
+        assertTrue(authorization.contains("Client=\"OpenMusicGuessr\""))
+        assertTrue(authorization.contains("DeviceId=\"device-1\""))
+        assertEquals(authorization, request.getHeader("X-Emby-Authorization"))
         val body = request.body.readUtf8()
         assertTrue(body.contains("\"Username\":\"marc\""))
         assertTrue(body.contains("\"Pw\":\"secret\""))
     }
 
     @Test
-    fun `search parses items and forwards auth token`() = runTest {
-        val result = source.searchTracks(
-            com.openmusicguessr.app.core.source.api.TrackSearchQuery(
-                title = "Hells Bells",
-                artist = "AC/DC",
-            ),
-        )
+    fun `resolves scheme-less server url to plain http when https is unavailable`() = runTest {
+        val url = server.url("/")
+        val schemeLess = "${url.host}:${url.port}"
+        val resolved = source.resolveServerUrl(schemeLess).getOrThrow()
+        assertEquals("http://${url.host}:${url.port}", resolved)
+    }
+
+    @Test
+    fun `keeps explicit scheme untouched`() = runTest {
+        val resolved = source.resolveServerUrl(config.serverUrl).getOrThrow()
+        assertEquals(config.serverUrl, resolved)
+    }
+
+    @Test
+    fun `quick connect initiate poll and redeem returns session`() = runTest {
+        val pairing = source.initiateQuickConnect(config.serverUrl, "device-1").getOrThrow()
+        assertEquals("123456", pairing.code)
+        assertEquals("qc-secret", pairing.secret)
+
+        assertTrue(source.pollQuickConnect(config.serverUrl, pairing.secret, "device-1").getOrThrow())
+
+        val session = source.authenticateWithQuickConnect(
+            config.serverUrl,
+            pairing.secret,
+            "device-1",
+        ).getOrThrow()
+        assertEquals("token-qc", session.accessToken)
+        assertEquals("user1", session.userId)
+
+        assertEquals("/QuickConnect/Enabled", server.takeRequest().path)
+
+        val initiate = server.takeRequest()
+        assertEquals("/QuickConnect/Initiate", initiate.path)
+        assertTrue(initiate.getHeader("Authorization").orEmpty().startsWith("MediaBrowser "))
+
+        val poll = server.takeRequest()
+        assertEquals("/QuickConnect/Connect", poll.requestUrl?.encodedPath)
+        assertEquals("qc-secret", poll.requestUrl?.queryParameter("Secret"))
+
+        val redeem = server.takeRequest()
+        assertEquals("/Users/AuthenticateWithQuickConnect", redeem.path)
+        assertTrue(redeem.body.readUtf8().contains("\"Secret\":\"qc-secret\""))
+    }
+
+    @Test
+    fun `quick connect fails clearly when disabled on the server`() = runTest {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                "/QuickConnect/Enabled" -> MockResponse().setBody("false")
+                else -> MockResponse().setResponseCode(404)
+            }
+        }
+
+        val result = source.initiateQuickConnect(config.serverUrl, "device-1")
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is JellyfinQuickConnectDisabledException)
+    }
+
+    @Test
+    fun `search parses items and forwards auth token as header`() = runTest {
+        val result = source.searchTracks(TrackSearchQuery(title = "Hells Bells", artist = "AC/DC"))
         val tracks = result.getOrThrow()
         assertEquals(2, tracks.size)
         assertEquals("Hells Bells", tracks[0].title)
@@ -135,8 +212,9 @@ class JellyfinMusicSourceTest {
         assertEquals(312_000L, tracks[0].durationMs)
 
         val request = server.takeRequest()
+        assertTrue(request.getHeader("Authorization").orEmpty().contains("Token=\"token-abc\""))
         assertEquals("token-abc", request.getHeader("X-Emby-Token"))
-        org.junit.Assert.assertNull(request.requestUrl?.queryParameter("ParentId"))
+        assertNull(request.requestUrl?.queryParameter("ParentId"))
         assertEquals("Audio", request.requestUrl?.queryParameter("IncludeItemTypes"))
         assertEquals("true", request.requestUrl?.queryParameter("Recursive"))
     }
@@ -144,9 +222,7 @@ class JellyfinMusicSourceTest {
     @Test
     fun `search honors scope parent id`() = runTest {
         config = config.copy(scopeId = "lib1")
-        source.searchTracks(
-            com.openmusicguessr.app.core.source.api.TrackSearchQuery(title = "Hells Bells", artist = "AC/DC"),
-        )
+        source.searchTracks(TrackSearchQuery(title = "Hells Bells", artist = "AC/DC"))
         val request = server.takeRequest()
         assertEquals("lib1", request.requestUrl?.queryParameter("ParentId"))
     }
@@ -159,12 +235,17 @@ class JellyfinMusicSourceTest {
     }
 
     @Test
-    fun `direct stream url contains static flag and token`() = runTest {
+    fun `direct stream url carries no token but sends auth headers`() = runTest {
         val media = source.resolvePlaybackMedia("item1").getOrThrow()
         assertTrue(media.uri.contains("/Audio/item1/stream"))
         assertTrue(media.uri.contains("static=true"))
-        assertTrue(media.uri.contains("api_key=token-abc"))
+        assertFalse(media.uri.contains("api_key"))
+        assertFalse(media.uri.contains("token-abc"))
+        val authorization = media.headers["Authorization"].orEmpty()
+        assertTrue(authorization.contains("Token=\"token-abc\""))
         assertEquals("token-abc", media.headers["X-Emby-Token"])
+        // toString() must never leak tokens into logs.
+        assertFalse(media.toString().contains("token-abc"))
     }
 
     @Test
@@ -194,16 +275,5 @@ class JellyfinMusicSourceTest {
         assertEquals("Music", scopes[0].name)
         assertEquals(ScopeKind.PLAYLIST, scopes[1].kind)
         assertEquals("Hitster Rock", scopes[1].name)
-    }
-
-    @Test
-    fun `api key login uses token header and public server info`() = runTest {
-        val result = source.signInWithApiKey(config.serverUrl, "api-key-xyz")
-        val session = result.getOrThrow()
-        assertEquals("api-key-xyz", session.accessToken)
-        assertEquals("user1", session.userId)
-        assertEquals("srv-1", session.serverId)
-        val first = server.takeRequest()
-        assertEquals("api-key-xyz", first.getHeader("X-Emby-Token"))
     }
 }

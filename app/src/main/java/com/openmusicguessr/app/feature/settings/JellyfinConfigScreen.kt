@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,7 +83,8 @@ fun JellyfinConfigScreen(
                 value = state.serverUrl,
                 onValueChange = viewModel::onServerUrlChange,
                 label = { Text(stringResource(R.string.server_url)) },
-                placeholder = { Text(stringResource(R.string.server_url_hint)) },
+                placeholder = { Text(stringResource(R.string.jellyfin_server_url_hint)) },
+                supportingText = { Text(stringResource(R.string.jellyfin_server_url_scheme_optional)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -94,9 +96,9 @@ fun JellyfinConfigScreen(
                     text = { Text(stringResource(R.string.jellyfin_use_password)) },
                 )
                 Tab(
-                    selected = state.authMode == JellyfinAuthMode.API_KEY,
-                    onClick = { viewModel.onAuthModeChange(JellyfinAuthMode.API_KEY) },
-                    text = { Text(stringResource(R.string.jellyfin_use_api_key)) },
+                    selected = state.authMode == JellyfinAuthMode.QUICK_CONNECT,
+                    onClick = { viewModel.onAuthModeChange(JellyfinAuthMode.QUICK_CONNECT) },
+                    text = { Text(stringResource(R.string.jellyfin_use_quick_connect)) },
                 )
             }
 
@@ -117,14 +119,36 @@ fun JellyfinConfigScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                OutlinedTextField(
-                    value = state.apiKey,
-                    onValueChange = viewModel::onApiKeyChange,
-                    label = { Text(stringResource(R.string.api_key)) },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth(),
+                Text(
+                    text = stringResource(R.string.jellyfin_quick_connect_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val code = state.quickConnectCode
+                if (code != null) {
+                    Text(
+                        text = stringResource(R.string.jellyfin_quick_connect_code_title),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Text(
+                        text = code,
+                        style = MaterialTheme.typography.displayMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = stringResource(R.string.jellyfin_quick_connect_waiting),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = viewModel::cancelQuickConnect,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.jellyfin_quick_connect_cancel))
+                    }
+                }
             }
 
             Box {
@@ -227,14 +251,23 @@ fun JellyfinConfigScreen(
                     JellyfinConfigError.CREDENTIALS_REQUIRED ->
                         stringResource(R.string.jellyfin_credentials_required)
 
-                    JellyfinConfigError.API_KEY_REQUIRED ->
-                        stringResource(R.string.jellyfin_api_key_required)
-
                     JellyfinConfigError.LOGIN_FAILED ->
                         stringResource(R.string.jellyfin_login_failed, ErrorSanitizer.sanitize(state.errorDetail).orEmpty())
 
                     JellyfinConfigError.CONNECTION_FAILED ->
                         stringResource(R.string.jellyfin_test_failure, ErrorSanitizer.sanitize(state.errorDetail).orEmpty())
+
+                    JellyfinConfigError.QUICK_CONNECT_DISABLED ->
+                        stringResource(R.string.jellyfin_quick_connect_disabled)
+
+                    JellyfinConfigError.QUICK_CONNECT_FAILED ->
+                        stringResource(
+                            R.string.jellyfin_quick_connect_failed,
+                            ErrorSanitizer.sanitize(state.errorDetail).orEmpty(),
+                        )
+
+                    JellyfinConfigError.QUICK_CONNECT_EXPIRED ->
+                        stringResource(R.string.jellyfin_quick_connect_expired)
                 }
                 Text(
                     text = message,
@@ -266,14 +299,20 @@ fun JellyfinConfigScreen(
                 }
                 Button(
                     onClick = viewModel::saveOrAuthenticate,
-                    enabled = !state.busy,
+                    enabled = !state.busy && !state.quickConnectWaiting,
                     modifier = Modifier
                         .weight(1f)
                         .height(52.dp),
                 ) {
                     Text(
                         stringResource(
-                            if (state.signedIn) R.string.action_save else R.string.jellyfin_use_password,
+                            when {
+                                state.signedIn -> R.string.action_save
+                                state.authMode == JellyfinAuthMode.PASSWORD ->
+                                    R.string.jellyfin_login_action
+
+                                else -> R.string.jellyfin_quick_connect_start
+                            },
                         ),
                     )
                 }

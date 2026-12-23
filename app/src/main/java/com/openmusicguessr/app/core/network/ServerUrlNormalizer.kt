@@ -29,6 +29,24 @@ object ServerUrlNormalizer {
         return withoutTrailingSlash.ifBlank { null }
     }
 
+    fun hasExplicitScheme(raw: String): Boolean = raw.trim().contains("://")
+
+    /**
+     * Base URL candidates to probe when the user did not type a scheme. HTTPS is tried first
+     * because public reverse-proxied servers are the common case; plain HTTP is the fallback for
+     * the default Jellyfin/Navidrome LAN setup on port 8096/4533.
+     */
+    fun candidates(raw: String): List<String> {
+        val value = raw.trim()
+        if (value.isEmpty()) return emptyList()
+        if (hasExplicitScheme(value)) {
+            return normalize(value)?.let(::listOf).orEmpty()
+        }
+        val https = normalize("https://$value") ?: return emptyList()
+        val http = normalize("http://$value") ?: return emptyList()
+        return listOf(https, http)
+    }
+
     fun join(baseUrl: String, path: String): String {
         val normalizedBase = baseUrl.trimEnd('/')
         val normalizedPath = path.trimStart('/')
