@@ -11,6 +11,7 @@ import com.openmusicguessr.app.core.common.ApplicationScope
 import com.openmusicguessr.app.core.common.Dispatcher
 import com.openmusicguessr.app.core.datastore.SourceConfigStore
 import com.openmusicguessr.app.core.model.SourceAvailability
+import com.openmusicguessr.app.core.matching.TextNormalizer
 import com.openmusicguessr.app.core.model.SourceStatus
 import com.openmusicguessr.app.core.source.api.ConnectionTestResult
 import com.openmusicguessr.app.core.source.api.MusicSource
@@ -91,13 +92,15 @@ class LocalMediaStoreMusicSource @Inject constructor(
                 return@withContext Result.failure(IllegalStateException("Audio permission not granted"))
             }
             val entries = ensureIndex()
-            val queryText = "${query.title} ${query.artist}".lowercase().trim()
+            val queryText = TextNormalizer.normalize("${query.title} ${query.artist}")
             val tokens = queryText.split(' ').filter { it.isNotBlank() }
             if (tokens.isEmpty()) return@withContext Result.success(emptyList())
 
             val scored = entries.asSequence()
                 .map { entry ->
-                    val haystack = "${entry.title} ${entry.artist} ${entry.album.orEmpty()}".lowercase()
+                    val haystack = TextNormalizer.normalize(
+                        "${entry.title} ${entry.artist} ${entry.album.orEmpty()}",
+                    )
                     var matches = 0
                     for (token in tokens) if (haystack.contains(token)) matches++
                     entry to matches
@@ -215,7 +218,7 @@ class LocalMediaStoreMusicSource @Inject constructor(
                 val duration = cursor.getLong(durationIndex)
                 if (duration < minDurationMs) continue
                 val title = cursor.getString(titleIndex) ?: continue
-                val artist = cursor.getString(artistIndex) ?: UNKNOWN_ARTIST
+                val artist = cursor.getString(artistIndex).orEmpty()
                 if (title.isBlank()) continue
                 entries += LocalAudioEntry(
                     id = cursor.getLong(idIndex),
@@ -263,6 +266,5 @@ class LocalMediaStoreMusicSource @Inject constructor(
     companion object {
         const val ID = "local"
         private const val INDEX_TTL_MS = 2L * 60L * 1000L
-        private const val UNKNOWN_ARTIST = "Unknown artist"
     }
 }

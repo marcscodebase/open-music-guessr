@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -72,6 +74,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.openmusicguessr.app.R
 import com.openmusicguessr.app.core.model.EditionInfo
 import com.openmusicguessr.app.core.model.TriggerMode
+import com.openmusicguessr.app.ui.components.KeepScreenOn
 import com.openmusicguessr.app.ui.theme.ElectricCyan
 import com.openmusicguessr.app.ui.theme.NeonMagenta
 
@@ -80,7 +83,7 @@ import com.openmusicguessr.app.ui.theme.NeonMagenta
 fun ScannerScreen(
     mode: ScannerMode,
     onBack: () -> Unit,
-    onCardScanned: (rawQr: String, sku: String?, cardNumber: String?) -> Unit,
+    onCardScanned: (rawQr: String, sku: String?, cardNumber: String?, openCandidates: Boolean) -> Unit,
     onWireGuardImported: (String) -> Unit,
     onOpenSources: () -> Unit,
     onOpenWireGuard: () -> Unit,
@@ -92,6 +95,9 @@ fun ScannerScreen(
     val editions by viewModel.editions.collectAsStateWithLifecycle()
     val triggerMode by viewModel.triggerMode.collectAsStateWithLifecycle()
     val hapticsEnabled by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
+    val keepScreenOn by viewModel.keepScreenOn.collectAsStateWithLifecycle()
+
+    KeepScreenOn(keepScreenOn)
 
     var hasPermission by remember {
         mutableStateOf(
@@ -121,6 +127,7 @@ fun ScannerScreen(
                     event.rawQr,
                     event.sku,
                     event.cardNumber,
+                    event.openCandidates,
                 )
 
                 ScannerEvent.ScanSucceeded -> if (hapticsEnabled) {
@@ -162,7 +169,7 @@ fun ScannerScreen(
             modifier = Modifier.fillMaxSize(),
             onDecoded = { payload ->
                 if (mode == ScannerMode.WIREGUARD_QR) {
-                    onWireGuardImported(payload)
+                    Handler(Looper.getMainLooper()).post { onWireGuardImported(payload) }
                 } else {
                     viewModel.onQrDecoded(payload)
                 }
@@ -604,7 +611,7 @@ private fun ManualEntrySheet(
                 ) {
                     editions.forEach { edition ->
                         DropdownMenuItem(
-                            text = { Text("${edition.name} (${edition.cardCount})") },
+                            text = { Text(stringResource(R.string.edition_with_count, edition.name, edition.cardCount)) },
                             onClick = {
                                 selectedEdition = edition
                                 dropdownOpen = false

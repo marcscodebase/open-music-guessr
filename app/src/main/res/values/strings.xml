@@ -73,6 +73,8 @@
     <string name="trigger_instant">Instant</string>
     <string name="trigger_instant_desc">The music starts as soon as the card is resolved.</string>
     <string name="home_duration_mode">Playback length</string>
+    <string name="edition_with_count">%1$s (%2$d)</string>
+    <string name="seconds_format">%1$d s</string>
     <string name="duration_full">Full track</string>
     <string name="duration_30">30 s</string>
     <string name="duration_45">45 s</string>

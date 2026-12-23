@@ -13,6 +13,7 @@ import com.openmusicguessr.app.core.model.EditionInfo
 import com.openmusicguessr.app.core.matching.TrackMatchingEngine
 import com.openmusicguessr.app.core.model.HitsterQrCode
 import com.openmusicguessr.app.core.model.MatchQuality
+import com.openmusicguessr.app.core.model.ResolutionSource
 import com.openmusicguessr.app.core.model.ResolvedHitsterCard
 import com.openmusicguessr.app.core.model.TriggerMode
 import com.openmusicguessr.app.core.source.MusicSourceRegistry
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -57,6 +59,7 @@ sealed interface ScannerEvent {
         val rawQr: String,
         val sku: String?,
         val cardNumber: String?,
+        val openCandidates: Boolean = false,
     ) : ScannerEvent
 
     data object ScanSucceeded : ScannerEvent
@@ -87,6 +90,10 @@ class ScannerViewModel @Inject constructor(
 
     val hapticsEnabled: StateFlow<Boolean> = userPreferencesStore.preferences
         .map { it.hapticsEnabled }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    val keepScreenOn: StateFlow<Boolean> = userPreferencesStore.preferences
+        .map { it.keepScreenOn }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
     private var busy = false
@@ -142,26 +149,40 @@ class ScannerViewModel @Inject constructor(
         _uiState.value = ScannerUiState.Idle
     }
 
-    private suspend fun activeSource(): MusicSource? {
+    private suspend fun firstConfiguredSource(): MusicSource? {
         val preferences = userPreferencesStore.current()
-        return sourceRegistry.get(preferences.activeSourceId)
-            ?: sourceRegistry.get("local")
+        val candidates = buildList {
+            sourceRegistry.get(preferences.activeSourceId)?.let(::add)
+            preferences.fallbackSourceIds.forEach { id -> sourceRegistry.get(id)?.let(::add) }
+        }.distinctBy { it.id }
+        return candidates.firstOrNull { source ->
+            runCatching { source.isConfigured.first() }.getOrDefault(false)
+        }
     }
 
     fun openFailureCardInPlayer() {
         val failure = _uiState.value as? ScannerUiState.Failure ?: return
         val card = failure.card ?: return
         _uiState.value = ScannerUiState.Idle
+        val overrides = card.playerOverrides()
         viewModelScope.launch {
             eventChannel.send(
                 ScannerEvent.NavigateToPlayer(
                     rawQr = failure.rawQr,
-                    sku = card.sku,
-                    cardNumber = card.cardNumber,
+                    sku = overrides.first,
+                    cardNumber = overrides.second,
+                    openCandidates = true,
                 ),
             )
         }
     }
+
+    private fun ResolvedHitsterCard.playerOverrides(): Pair<String?, String?> =
+        if (resolutionSource == ResolutionSource.DIRECT || sku == "custom" || sku == "spotify") {
+            null to null
+        } else {
+            sku to cardNumber
+        }
 
     fun cycleTriggerMode() {
         viewModelScope.launch {
@@ -186,19 +207,8 @@ class ScannerViewModel @Inject constructor(
             busy = false
             when (result) {
                 is HitsterResolveResult.Success -> {
-                    val source = activeSource()
+                    val source = firstConfiguredSource()
                     if (source == null) {
-                        _uiState.value = ScannerUiState.Failure(
-                            reason = ScannerFailure.NO_SOURCE,
-                            rawQr = raw,
-                            overrideSku = overrideSku,
-                            overrideCardNumber = overrideCardNumber,
-                            card = result.card,
-                        )
-                        eventChannel.send(ScannerEvent.ScanFailed)
-                        return@launch
-                    }
-                    if (source.status.value.availability == com.openmusicguessr.app.core.model.SourceAvailability.NOT_CONFIGURED) {
                         _uiState.value = ScannerUiState.Failure(
                             reason = ScannerFailure.NO_SOURCE,
                             rawQr = raw,
@@ -224,11 +234,12 @@ class ScannerViewModel @Inject constructor(
                     }
                     _uiState.value = ScannerUiState.Idle
                     eventChannel.send(ScannerEvent.ScanSucceeded)
+                    val overrides = result.card.playerOverrides()
                     eventChannel.send(
                         ScannerEvent.NavigateToPlayer(
                             rawQr = raw,
-                            sku = result.card.sku,
-                            cardNumber = result.card.cardNumber,
+                            sku = overrides.first,
+                            cardNumber = overrides.second,
                         ),
                     )
                 }

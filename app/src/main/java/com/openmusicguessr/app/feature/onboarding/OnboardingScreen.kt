@@ -39,6 +39,7 @@ import com.openmusicguessr.app.core.model.AppLanguage
 fun OnboardingScreen(
     onFinished: () -> Unit,
     onConfigureSource: (String) -> Unit,
+    onOpenWireGuard: () -> Unit,
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -72,6 +73,7 @@ fun OnboardingScreen(
                     1 -> LanguageStep(onSelect = viewModel::selectLanguage)
                     2 -> SourceStep(
                         onConfigure = onConfigureSource,
+                        onOpenWireGuard = onOpenWireGuard,
                         onSkip = viewModel::next,
                     )
 
@@ -126,7 +128,11 @@ private fun LanguageCard(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SourceStep(onConfigure: (String) -> Unit, onSkip: () -> Unit) {
+private fun SourceStep(
+    onConfigure: (String) -> Unit,
+    onOpenWireGuard: () -> Unit,
+    onSkip: () -> Unit,
+) {
     Text(
         text = stringResource(R.string.onboarding_source_title),
         style = MaterialTheme.typography.displayMedium,
@@ -150,6 +156,14 @@ private fun SourceStep(onConfigure: (String) -> Unit, onSkip: () -> Unit) {
         name = stringResource(R.string.source_local),
         onClick = { onConfigure("local") },
     )
+    OutlinedButton(
+        onClick = onOpenWireGuard,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp),
+    ) {
+        Text(stringResource(R.string.wireguard_title))
+    }
     OutlinedButton(
         onClick = onSkip,
         modifier = Modifier
@@ -235,5 +249,4 @@ private fun TutorialEntry(number: Int, text: String) {
             modifier = Modifier.weight(1f),
         )
     }
-    Spacer(modifier = Modifier.height(0.dp))
 }

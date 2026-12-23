@@ -72,7 +72,6 @@ class HitsterAudioPlayer @Inject constructor(
     private var clipDurationMs: Long? = null
     private var clipStartPositionMs: Long = 0L
     private var clipJob: Job? = null
-    private var fading = false
     private var lastError: String? = null
     private var lastUri: String? = null
     private var lastHeaders: Map<String, String> = emptyMap()
@@ -144,7 +143,6 @@ class HitsterAudioPlayer @Inject constructor(
         revealedTitle = null
         revealedArtist = null
         revealedArtwork = null
-        fading = false
         player.volume = 1f
         okHttpDataSourceFactory.setDefaultRequestProperties(headers)
         val metadata = MediaMetadata.Builder()
@@ -180,7 +178,6 @@ class HitsterAudioPlayer @Inject constructor(
     override fun stop() {
         clipJob?.cancel()
         clipJob = null
-        fading = false
         player.volume = 1f
         player.stop()
         player.clearMediaItems()
@@ -192,7 +189,6 @@ class HitsterAudioPlayer @Inject constructor(
         val target = positionMs.coerceAtLeast(0L)
         player.seekTo(target)
         clipStartPositionMs = target
-        fading = false
         player.volume = 1f
         _snapshot.value = _snapshot.value.copy(
             positionMs = target,
@@ -217,7 +213,11 @@ class HitsterAudioPlayer @Inject constructor(
             .setArtist(artist)
             .setArtworkUri(artworkUrl?.let { android.net.Uri.parse(it) })
             .build()
+        val position = player.currentPosition
+        val wasPlaying = player.isPlaying
         player.replaceMediaItem(index, current.buildUpon().setMediaMetadata(metadata).build())
+        player.seekTo(position)
+        if (wasPlaying) player.play()
     }
 
     override fun setClip(clipDurationMs: Long?) {
@@ -233,15 +233,13 @@ class HitsterAudioPlayer @Inject constructor(
                     val elapsed = (player.currentPosition - clipStartPositionMs).coerceAtLeast(0L)
                     val remaining = clip - elapsed
                     if (remaining <= FADE_DURATION_MS && remaining > 0L) {
-                        fading = true
-                        player.volume = (remaining.toFloat() / FADE_DURATION_MS.toFloat())
+                                        player.volume = (remaining.toFloat() / FADE_DURATION_MS.toFloat())
                             .coerceIn(0f, 1f)
                     }
                     if (remaining <= 0L) {
                         player.pause()
                         player.volume = 1f
-                        fading = false
-                        _snapshot.value = _snapshot.value.copy(
+                                        _snapshot.value = _snapshot.value.copy(
                             isPlaying = false,
                             clipFinished = true,
                             positionMs = player.currentPosition,

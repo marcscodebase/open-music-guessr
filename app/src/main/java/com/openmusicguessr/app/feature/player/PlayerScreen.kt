@@ -32,6 +32,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -54,6 +55,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.openmusicguessr.app.R
 import com.openmusicguessr.app.core.common.Formatters
+import com.openmusicguessr.app.core.model.DurationMode
 import com.openmusicguessr.app.core.model.MatchQuality
 import com.openmusicguessr.app.core.sensor.FlipToPlayDetector
 import com.openmusicguessr.app.ui.components.KeepScreenOn
@@ -66,6 +68,7 @@ fun PlayerScreen(
     rawQr: String,
     initialSku: String?,
     initialCardNumber: String?,
+    openCandidates: Boolean = false,
     onBack: () -> Unit,
     onNextCard: () -> Unit,
     viewModel: PlayerViewModel = hiltViewModel(),
@@ -106,10 +109,26 @@ fun PlayerScreen(
         }
     }
 
+    LaunchedEffect(state.phase) {
+        if (state.hapticsEnabled &&
+            (state.phase == PlayerPhase.PLAYING || state.phase == PlayerPhase.FINISHED)
+        ) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
+
     KeepScreenOn(state.keepScreenOn)
 
     var showRevealConfirm by remember { mutableStateOf(false) }
     var showCandidates by remember { mutableStateOf(false) }
+
+    LaunchedEffect(openCandidates, state.errorKind, state.isRevealed) {
+        if (openCandidates && state.errorKind == PlayerErrorKind.NOT_FOUND && !state.isRevealed) {
+            viewModel.reveal()
+            viewModel.loadCandidates()
+            showCandidates = true
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -194,12 +213,20 @@ fun PlayerScreen(
                 state.durationMs > 0L -> (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f)
                 else -> 0f
             }
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp),
-            )
+            if (state.durationMode == DurationMode.FULL && state.durationMs > 0L) {
+                Slider(
+                    value = (state.positionMs.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f),
+                    onValueChange = viewModel::seekToFraction,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp),
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

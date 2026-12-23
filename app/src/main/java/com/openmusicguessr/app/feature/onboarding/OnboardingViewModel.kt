@@ -2,6 +2,7 @@ package com.openmusicguessr.app.feature.onboarding
 
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.openmusicguessr.app.core.datastore.UserPreferencesStore
@@ -22,9 +23,12 @@ data class OnboardingUiState(
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val userPreferencesStore: UserPreferencesStore,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(OnboardingUiState())
+    private val _uiState = MutableStateFlow(
+        OnboardingUiState(step = savedStateHandle.get<Int>(KEY_STEP) ?: 1),
+    )
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
     init {
@@ -46,11 +50,16 @@ class OnboardingViewModel @Inject constructor(
     }
 
     fun next() {
-        _uiState.update { it.copy(step = (it.step + 1).coerceAtMost(TOTAL_STEPS)) }
+        updateStep((_uiState.value.step + 1).coerceAtMost(TOTAL_STEPS))
     }
 
     fun back() {
-        _uiState.update { it.copy(step = (it.step - 1).coerceAtLeast(1)) }
+        updateStep((_uiState.value.step - 1).coerceAtLeast(1))
+    }
+
+    private fun updateStep(step: Int) {
+        savedStateHandle[KEY_STEP] = step
+        _uiState.update { it.copy(step = step) }
     }
 
     fun complete(onDone: () -> Unit) {
@@ -62,5 +71,6 @@ class OnboardingViewModel @Inject constructor(
 
     companion object {
         const val TOTAL_STEPS = 3
+        private const val KEY_STEP = "onboarding_step"
     }
 }

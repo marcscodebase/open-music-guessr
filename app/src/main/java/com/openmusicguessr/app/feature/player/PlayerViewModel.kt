@@ -18,7 +18,6 @@ import com.openmusicguessr.app.core.model.DurationMode
 import com.openmusicguessr.app.core.model.MatchQuality
 import com.openmusicguessr.app.core.model.PlaybackRequest
 import com.openmusicguessr.app.core.model.ResolvedHitsterCard
-import com.openmusicguessr.app.core.model.SourceAvailability
 import com.openmusicguessr.app.core.model.TriggerMode
 import com.openmusicguessr.app.core.model.UserPreferences
 import com.openmusicguessr.app.core.source.MusicSourceRegistry
@@ -30,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -113,6 +113,7 @@ class PlayerViewModel @Inject constructor(
     private var clipMs: Long? = null
     private var historyId: Long? = null
     private var countdownJob: Job? = null
+    private var resumeAfterPreview = false
 
     init {
         viewModelScope.launch {
@@ -219,14 +220,17 @@ class PlayerViewModel @Inject constructor(
             return null
         }
         var lastError: String? = null
+        var firstUsableSource: MusicSource? = null
         for (candidate in configured) {
-            if (candidate.status.value.availability == SourceAvailability.NOT_CONFIGURED) continue
+            if (!runCatching { candidate.isConfigured.first() }.getOrDefault(false)) continue
+            if (firstUsableSource == null) firstUsableSource = candidate
             val result = matchingEngine.findBestMatch(resolvedCard, candidate)
             if (result.matchedTrack != null && result.quality != MatchQuality.MISSING) {
                 return candidate to result
             }
             lastError = result.error ?: lastError
         }
+        source = firstUsableSource
         _uiState.update { it.copy(errorDetail = lastError) }
         return null
     }
@@ -398,6 +402,10 @@ class PlayerViewModel @Inject constructor(
         val activeSource = source ?: return
         viewModelScope.launch {
             val playback = activeSource.resolvePlaybackMedia(track.trackId).getOrNull() ?: return@launch
+            if (_uiState.value.previewTrackId == null) {
+                resumeAfterPreview = _uiState.value.phase == PlayerPhase.PLAYING
+                audioPlayer.pause()
+            }
             previewPlayer.play(playback.uri, playback.headers)
             _uiState.update { it.copy(previewTrackId = track.trackId) }
         }
@@ -405,6 +413,9 @@ class PlayerViewModel @Inject constructor(
 
     fun stopPreview() {
         previewPlayer.stop()
+        val shouldResume = resumeAfterPreview
+        resumeAfterPreview = false
+        if (shouldResume) audioPlayer.play()
         _uiState.update { it.copy(previewTrackId = null) }
     }
 
@@ -413,7 +424,7 @@ class PlayerViewModel @Inject constructor(
         val activeSource = source ?: return
         viewModelScope.launch {
             runCatching {
-                com.openmusicguessr.app.core.database.CardTrackOverrideEntity(
+                CardTrackOverrideEntity(
                     sku = currentCard.sku,
                     cardNumber = currentCard.cardNumber,
                     sourceId = activeSource.id.value,
@@ -448,6 +459,7 @@ class PlayerViewModel @Inject constructor(
 
     fun stop() {
         countdownJob?.cancel()
+        resumeAfterPreview = false
         audioPlayer.stop()
         previewPlayer.stop()
     }

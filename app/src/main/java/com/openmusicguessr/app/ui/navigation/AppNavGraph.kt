@@ -9,7 +9,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -67,10 +69,8 @@ fun AppNavGraph(
         return
     }
 
-    val startDestination = when {
-        !current.onboardingCompleted -> OnboardingRoute
-        current.launchDirectlyToScanner -> ScannerRoute()
-        else -> HomeRoute
+    val startDestination = remember {
+        if (!current.onboardingCompleted) OnboardingRoute else HomeRoute
     }
 
     NavHost(
@@ -91,10 +91,16 @@ fun AppNavGraph(
                         "local" -> navController.navigate(LocalMusicConfigRoute)
                     }
                 },
+                onOpenWireGuard = { navController.navigate(WireGuardRoute) },
             )
         }
 
         composable<HomeRoute> {
+            LaunchedEffect(Unit) {
+                if (current.launchDirectlyToScanner) {
+                    navController.navigate(ScannerRoute()) { launchSingleTop = true }
+                }
+            }
             HomeScreen(
                 onScan = { navController.navigate(ScannerRoute()) },
                 onSettings = { navController.navigate(SettingsRoute) },
@@ -110,8 +116,15 @@ fun AppNavGraph(
             ScannerScreen(
                 mode = ScannerMode.fromName(route.mode),
                 onBack = { navController.popBackStack() },
-                onCardScanned = { rawQr, sku, cardNumber ->
-                    navController.navigate(PlayerRoute(rawQr = rawQr, sku = sku, cardNumber = cardNumber)) {
+                onCardScanned = { rawQr, sku, cardNumber, openCandidates ->
+                    navController.navigate(
+                        PlayerRoute(
+                            rawQr = rawQr,
+                            sku = sku,
+                            cardNumber = cardNumber,
+                            openCandidates = openCandidates,
+                        ),
+                    ) {
                         launchSingleTop = true
                     }
                 },
@@ -131,6 +144,7 @@ fun AppNavGraph(
                 rawQr = route.rawQr,
                 initialSku = route.sku,
                 initialCardNumber = route.cardNumber,
+                openCandidates = route.openCandidates,
                 onBack = { navController.popBackStack() },
                 onNextCard = {
                     val popped = navController.popBackStack(ScannerRoute(), inclusive = false)

@@ -51,10 +51,13 @@ class TrackMatchingEngine @Inject constructor(
         val candidates = LinkedHashMap<String, ScoredTrack>()
         var error: String? = null
 
+        val searchTitle = TextNormalizer.normalizeTitle(card.title).ifBlank { card.title }
+        val searchArtist = TextNormalizer.normalizeArtist(card.artist)
+
         val combined = source.searchTracks(
             TrackSearchQuery(
-                title = card.title,
-                artist = card.artist,
+                title = searchTitle,
+                artist = searchArtist,
                 year = card.year,
                 isrc = card.isrc,
                 limit = 15,
@@ -73,7 +76,7 @@ class TrackMatchingEngine @Inject constructor(
         if (bestCombined < FUZZY_SEARCH_TRIGGER) {
             source.searchTracks(
                 TrackSearchQuery(
-                    title = card.title,
+                    title = searchTitle,
                     artist = "",
                     year = card.year,
                     isrc = card.isrc,
@@ -88,6 +91,25 @@ class TrackMatchingEngine @Inject constructor(
                     }
                 }
             }.onFailure { if (error == null) error = it.message }
+        }
+
+        if (candidates.isEmpty() && searchTitle != card.title) {
+            source.searchTracks(
+                TrackSearchQuery(
+                    title = card.title,
+                    artist = "",
+                    year = card.year,
+                    isrc = card.isrc,
+                    limit = 15,
+                ),
+            ).onSuccess { tracks ->
+                tracks.forEach { track ->
+                    candidates[track.trackId] = ScoredTrack(
+                        track = track,
+                        score = score(card.title, card.artist, card.year, track),
+                    )
+                }
+            }
         }
 
         val sorted = candidates.values.sortedByDescending { it.score }

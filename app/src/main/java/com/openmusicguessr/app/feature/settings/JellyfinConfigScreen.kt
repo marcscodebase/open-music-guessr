@@ -173,7 +173,7 @@ fun JellyfinConfigScreen(
                     )
                     state.scopes.forEach { scope: SourceScopeFilter ->
                         DropdownMenuItem(
-                            text = { Text("${scope.name} (${scope.kind.name})") },
+                            text = { Text(scope.name) },
                             onClick = {
                                 viewModel.onScopeSelected(scope)
                                 scopeOpen = false

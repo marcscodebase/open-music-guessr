@@ -20,6 +20,7 @@ data class PlayerRoute(
     val rawQr: String,
     val sku: String? = null,
     val cardNumber: String? = null,
+    val openCandidates: Boolean = false,
 )
 
 @Serializable

@@ -11,9 +11,14 @@ object ServerUrlNormalizer {
     fun normalize(raw: String): String? {
         var value = raw.trim()
         if (value.isEmpty()) return null
-        if (!value.startsWith("http://", ignoreCase = true) &&
+        val hasScheme = value.contains("://")
+        if (hasScheme &&
+            !value.startsWith("http://", ignoreCase = true) &&
             !value.startsWith("https://", ignoreCase = true)
         ) {
+            return null
+        }
+        if (!hasScheme) {
             value = "https://$value"
         }
         val uri = runCatching { URI(value) }.getOrNull() ?: return null

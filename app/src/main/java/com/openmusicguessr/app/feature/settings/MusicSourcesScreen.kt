@@ -84,7 +84,8 @@ fun MusicSourcesScreen(
                 val configure = when (row.id) {
                     "local" -> onConfigureLocal
                     "jellyfin" -> onConfigureJellyfin
-                    else -> onConfigureNavidrome
+                    "navidrome" -> onConfigureNavidrome
+                    else -> null
                 }
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -104,7 +105,7 @@ fun MusicSourcesScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            IconButton(onClick = configure) {
+                            IconButton(onClick = { configure?.invoke() }, enabled = configure != null) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                     contentDescription = stringResource(R.string.action_configure),

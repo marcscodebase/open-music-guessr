@@ -101,7 +101,7 @@ fun EditionCheckScreen(
                     ) {
                         editions.forEach { edition ->
                             DropdownMenuItem(
-                                text = { Text("${edition.name} (${edition.cardCount})") },
+                                text = { Text(stringResource(R.string.edition_with_count, edition.name, edition.cardCount)) },
                                 onClick = {
                                     viewModel.selectEdition(edition.sku)
                                     editionMenuOpen = false
@@ -146,7 +146,7 @@ fun EditionCheckScreen(
                 }
             }
 
-            if (state.rows.isNotEmpty()) {
+            if (state.rows.isNotEmpty() && (state.progress > 0 || state.isChecking)) {
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -190,7 +190,7 @@ fun EditionCheckScreen(
                         )
                     }
                 }
-                item {
+                if (state.progress > 0) item {
                     OutlinedButton(
                         onClick = {
                             val csv = viewModel.exportMissingCsv()
@@ -235,7 +235,7 @@ fun EditionCheckScreen(
                 }
             }
 
-            if (!state.isChecking && state.rows.all { it.quality == MatchQuality.MISSING }) {
+            if (!state.isChecking && state.progress == 0) {
                 item {
                     Text(
                         text = stringResource(R.string.edition_check_empty),

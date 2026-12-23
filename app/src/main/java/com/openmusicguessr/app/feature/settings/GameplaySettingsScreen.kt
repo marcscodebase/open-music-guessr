@@ -100,7 +100,7 @@ fun GameplaySettingsScreen(
                     FilterChip(
                         selected = prefs.countdownSeconds == seconds,
                         onClick = { viewModel.setCountdownSeconds(seconds) },
-                        label = { Text("${seconds}s") },
+                        label = { Text(stringResource(R.string.seconds_format, seconds)) },
                     )
                 }
             }

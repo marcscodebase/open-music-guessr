@@ -12,7 +12,6 @@ import com.openmusicguessr.app.core.model.EditionInfo
 import com.openmusicguessr.app.core.model.HitsterCard
 import com.openmusicguessr.app.core.model.MatchQuality
 import com.openmusicguessr.app.core.model.ResolvedHitsterCard
-import com.openmusicguessr.app.core.model.SourceAvailability
 import com.openmusicguessr.app.core.source.MusicSourceRegistry
 import com.openmusicguessr.app.core.source.api.MusicSource
 import com.openmusicguessr.app.core.source.api.SourceTrack
@@ -23,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -54,7 +54,7 @@ data class EditionCheckUiState(
     val candidatesLoading: Boolean = false,
     val previewTrackId: String? = null,
 ) {
-    val exactCount: Int get() = rows.count { it.quality == MatchQuality.EXACT || it.quality == MatchQuality.MANUAL_OVERRIDE }
+    val exactCount: Int get() = rows.count { it.quality == MatchQuality.EXACT }
     val fuzzyCount: Int get() = rows.count { it.quality == MatchQuality.FUZZY }
     val missingCount: Int get() = rows.count { it.quality == MatchQuality.MISSING }
     val manualCount: Int get() = rows.count { it.quality == MatchQuality.MANUAL_OVERRIDE }
@@ -122,7 +122,7 @@ class EditionCheckViewModel @Inject constructor(
                 _uiState.update { it.copy(error = EditionCheckError.NO_SOURCE) }
                 return@launch
             }
-            if (source.status.value.availability == SourceAvailability.NOT_CONFIGURED) {
+            if (!runCatching { source.isConfigured.first() }.getOrDefault(false)) {
                 _uiState.update { it.copy(error = EditionCheckError.SOURCE_NOT_CONFIGURED) }
                 return@launch
             }
