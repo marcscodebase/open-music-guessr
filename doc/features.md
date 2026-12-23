@@ -44,7 +44,7 @@ A complete, code-verified overview of all features currently implemented in **Op
 ## 4. Spoiler-Free DJ Playback Flow & Strict Anti-Spoiler Protection
 - **Three Playback Triggers:**
   - **Flip-to-Play (`FlipToPlayDetector`):** Uses `TYPE_GRAVITY` (falling back to low-pass filtered `TYPE_ACCELEROMETER`) to detect a sustained face-down flip (`z < -8`, `|x|, |y| < 4.5` for `350 ms`) to start playback, and optionally pauses when flipped face-up (`z > 8` for `600 ms`). Automatically falls back to countdown mode if no motion sensor is present.
-  - **Countdown:** Configurable 3-2-1 countdown before playback starts.
+  - **Countdown:** Configurable 3 s or 5 s countdown (default 3 s) before playback starts.
   - **Instant:** Starts playing as soon as the card is resolved.
 - **Clip Modes & Intro Skip:** Play the full track or **30 s / 45 s / 60 s** clips with configurable intro skip and a smooth clip fade-out, plus restart and 10-second rewind controls.
 - **Strict Anti-Spoiler `MediaSession` (`HitsterAudioPlayer`):**
