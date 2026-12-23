@@ -1,0 +1,9 @@
+Open Music Guessr is a spoiler-free, 100% FOSS Android music guessing game companion compatible with physical Hitster QR cards — powered by your own music library instead of Spotify or Apple Music.
+
+Features:
+• FOSS QR code scanning with CameraX + ZXing Core (no Google Play Services or ML Kit) and 4-layer hybrid resolution across 19 bundled MIT-licensed Hitster CSV datasets, Room cache, direct custom codes, and login-free live fallback.
+• Pluggable MusicSource architecture supporting Local Android Music (MediaStore with folder and minimum-duration filters), Jellyfin (password and Quick Connect login, library/playlist scopes, direct or transcoded audio), and Navidrome/Subsonic (salted-MD5 auth, playlist filter, raw or Opus audio).
+• Spoiler-free DJ flow with gyrosensor flip-to-play, 3-second countdown, instant start, 30/45/60 s clips or full tracks, and strict anti-spoiler MediaSession anonymization across lockscreen, Bluetooth/AVRCP, Android Auto, and smartwatches until explicit reveal.
+• Edition Library Verifier to check full bundled editions (e.g. Hitster Deutschland Rock, 308 cards) against your library with exact/fuzzy/missing counts, inline previews, manual match overrides, and CSV export.
+• Built-in app-only userspace WireGuard tunnel (wireguard-go + gVisor netstack) with split-tunnel routing so LAN-only configs never break public QR resolution, plus .conf, paste, and QR import.
+• Android Keystore AES-256-GCM credential encryption, fail-closed Always-on VPN mode, zero telemetry, and complete English & German UI.

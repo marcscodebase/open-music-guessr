@@ -1,82 +1,92 @@
-# Open Music Guessr
+<div align="center">
+  <img src="doc/assets/open-music-guessr-logo.svg" alt="Open Music Guessr Logo" width="112" height="112" />
 
-Open-source, spoiler-free Android music guessing game companion compatible with physical Hitster QR cards — powered by your own music library instead of Spotify or Apple Music.
+  <h1>Open Music Guessr</h1>
 
-## Features
+  <p>
+    <strong>Spoiler-free Android music guessing game companion for physical Hitster QR cards</strong><br/>
+    Your Own Music Library · Offline Hybrid Resolver · Built-In WireGuard · 100% FOSS
+  </p>
 
-- **Official Hitster QR Code Scanning & Hybrid Resolution**: Scans Hitster card QR codes (`hitstergame.com` URLs with or without SKU, legacy numeric codes, Spotify URLs, and custom Open Music Guessr codes) using CameraX + ZXing (100% FOSS, no Google Play Services / ML Kit required). Cards resolve through four layers: direct codes, the encrypted Room cache, bundled offline mapping datasets (MIT-licensed, including *Hitster Deutschland Rock* with 308 cards), and a login-free live fallback (`gameset_database.json` plus public Spotify embed metadata).
-- **Modular Audio Sources**: Pluggable `MusicSource` architecture (Hilt `@IntoSet`) so backends can be added without touching UI or game logic. Included backends:
-  - **Local Android Music Library** (MediaStore, folder and minimum-duration filters)
-  - **Jellyfin** media server streaming (username/password or Quick Connect login, library/playlist scopes, direct or transcoded audio)
-  - **Navidrome / Subsonic** media server streaming (salted-MD5 auth, playlist filter, raw or transcoded audio)
-- **Spoiler-Free DJ Flow**:
-  - Playback triggers: **gyrosensor flip-to-play**, **3-second countdown**, and **instant**
-  - Duration modes: full track and 30 s / 45 s / 60 s clips with a smooth 1.5 s fade-out
-  - Strict anti-spoiler protection: title, artist, year, album and cover art stay hidden until an explicit confirm-protected reveal — including the in-app **MediaSession** metadata used by the lockscreen, Bluetooth/AVRCP, Android Auto and smartwatches
-  - Manual reveal card with match quality, plus a candidate sheet for permanent per-card track overrides
-- **Edition Library Verifier**: Pre-flight check for any bundled edition (for example *Hitster Deutschland Rock*, 308 tracks) against the active source, with exact/fuzzy/missing counts, 15-second previews, manual match binding and a shareable missing-tracks CSV report.
-- **Optional Embedded WireGuard Tunnel**: In-process userspace WireGuard (`wireguard-go` + `netstack` + authenticated loopback HTTP proxy) so a remote Jellyfin/Navidrome server stays reachable without Android's `VpnService` or a separate VPN app. Profiles can be imported from `.conf` files, pasted, or scanned as QR codes. Only media-server traffic is tunnelled; public metadata lookups always stay direct.
-- **Localized UI**: Complete English and German resources, Material 3 neon theme with dark and light variants.
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-6366f1?style=flat-square" alt="License: GPL-3.0" /></a>
+    <a href="https://github.com/marcscodebase/open-music-guessr/releases"><img src="https://img.shields.io/github/v/release/marcscodebase/open-music-guessr?style=flat-square&color=8b5cf6&label=Release" alt="Latest Release" /></a>
+    <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 8.0+" />
+    <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin & Jetpack Compose" />
+    <img src="https://img.shields.io/badge/Theme-Material%203%20Neon-ff2e93?style=flat-square" alt="Material 3 Neon" />
+    <img src="https://img.shields.io/badge/FOSS-100%25%20Tracker--Free-10b981?style=flat-square" alt="100% FOSS & Tracker-Free" />
+  </p>
 
-## Tech Stack
+  <p>
+    <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/marcscodebase/open-music-guessr">
+      <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60" />
+    </a>
+  </p>
 
-- **Platform**: Android 8.0+ (`minSdk = 26`, `targetSdk = 35`)
-- **UI**: Kotlin, Jetpack Compose, Material 3, Navigation Compose
-- **DI & Persistence**: Hilt, Room, DataStore Preferences, Android Keystore AES-GCM
-- **Playback**: AndroidX Media3 (ExoPlayer + OkHttpDataSource + in-app MediaSession)
-- **QR Scanning**: CameraX + ZXing Core (100% FOSS)
-- **Networking & VPN**: OkHttp, Jellyfin REST API, Subsonic v1.16.1 API, embedded Go `wireguard-go` (`netstack`)
+  <p>
+    <a href="https://github.com/marcscodebase/open-music-guessr/releases"><img src="https://img.shields.io/badge/Download-GitHub%20Releases-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" /></a>
+    <img src="https://img.shields.io/badge/F--Droid-Coming%20Soon-1976D2?style=for-the-badge&logo=f-droid&logoColor=white" alt="F-Droid Coming Soon" />
+  </p>
+</div>
 
-## Security & Privacy
+---
 
-- No analytics, no telemetry, no third-party ad SDKs.
-- Server credentials (Jellyfin access token, Navidrome password) and WireGuard private/preshared keys are encrypted with a non-exportable Android Keystore AES-256-GCM key.
-- `android:allowBackup="false"` prevents stale Keystore bindings after a device restore.
-- Public metadata requests are restricted to HTTPS and never routed through WireGuard.
-- WireGuard `ALWAYS` mode fails closed when the tunnel is unavailable.
+## About Open Music Guessr
 
-## Building
+**Open Music Guessr** (`io.github.marcscodebase.openmusicguessr`) is a native, spoiler-free Android music guessing game companion compatible with physical Hitster QR cards — powered by your own music library instead of Spotify or Apple Music. Built with Kotlin, Jetpack Compose, Material 3, CameraX + ZXing, and AndroidX Media3.
 
-Requirements:
+## Highlights
 
+- **Official Hitster QR Scanning & 4-Layer Hybrid Resolution:** Scans modern and legacy `hitstergame.com` URLs, bare card numbers, Spotify links, and custom Open Music Guessr codes using 100% FOSS CameraX + ZXing Core (no Play Services / ML Kit). Resolves via direct payloads, Room cache, 19 bundled MIT-licensed CSV datasets (including *Hitster Deutschland Rock*, 308 cards), and a login-free live fallback (`gameset_database.json` + public HTTPS Spotify embed metadata).
+- **Modular Audio Sources:** Pluggable `MusicSource` architecture (Hilt `@IntoSet`) with ordered fallback support. Includes **Local Android Music** (MediaStore with folder and minimum-duration filters), **Jellyfin** (password or Quick Connect login, library/playlist scopes, direct or transcoded audio), and **Navidrome / Subsonic** (salted-MD5 auth, playlist filter, raw or Opus 128 kbps audio).
+- **Spoiler-Free DJ Flow & Anti-Spoiler MediaSession:** Playback triggers via **gyrosensor flip-to-play**, **3-second countdown**, or **instant** start with full-track or 30 s / 45 s / 60 s clip modes. Title, artist, year, and cover art stay hidden — including lockscreen, Bluetooth/AVRCP, Android Auto, and smartwatch `MediaSession` metadata — until an explicit confirm-protected reveal.
+- **Edition Library Verifier & Manual Overrides:** Check any bundled edition (e.g. *Hitster Deutschland Rock*, 308 tracks) against your active source with exact/fuzzy/missing counts, inline track previews, permanent per-card overrides, and a shareable missing-tracks CSV export.
+- **Built-In App-Only WireGuard Tunnel:** Embedded `wireguard-go` + `gVisor netstack` userspace tunnel (`arm64-v8a`, `armeabi-v7a`, `x86_64`) with authenticated loopback proxy, `.conf`/paste/QR import, and split-tunnel networking so LAN-only configs never break public QR resolution.
+- **Privacy, Encryption & Bilingual UI:** Credentials and WireGuard keys encrypted at rest with Android Keystore AES-256-GCM, fail-closed `ALWAYS` VPN mode, `android:allowBackup="false"`, zero telemetry, and complete English & German localization.
+
+> See [doc/features.md](doc/features.md) for the complete code-verified feature reference.
+
+## Installation
+
+### Obtainium (Recommended)
+1. Install [Obtainium](https://github.com/ImranR98/Obtainium).
+2. Tap the **Get it on Obtainium** badge above — or manually add `https://github.com/marcscodebase/open-music-guessr`.
+3. Obtainium automatically tracks new Semantic Versioning releases (`vX.Y.Z`) and verifies signed APK assets.
+
+### F-Droid
+Open Music Guessr is 100 % free and open-source software — zero Google Play Services, zero proprietary SDKs, reproducible native builds, and complete Fastlane metadata included — prepared for F-Droid distribution.
+
+## Building from Source
+
+### Prerequisites
 - JDK 21 (`JAVA_HOME`)
-- Android SDK Platform 35 and NDK `27.2.12479018`
-- Go 1.24+ with `GOTOOLCHAIN=local` for the embedded tunnel
+- Android SDK (API 35) & Android NDK `27.2.12479018`
+- Go `1.24+` with `GOTOOLCHAIN=local` (for building the embedded userspace WireGuard JNI library)
 
+### Build Steps
 ```bash
-export JAVA_HOME=/path/to/jdk-21
-export ANDROID_HOME="$HOME/Library/Android/sdk"
-export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+# 1. Build reproducible userspace WireGuard native libraries (arm64-v8a, armeabi-v7a & x86_64)
+./wireguard-core/build-android.sh
 
-./gradlew testDebugUnitTest assembleDebug --no-daemon
-./gradlew assembleRelease --no-daemon -PuseDebugSigning=true   # local minified release check
-```
-
-The embedded WireGuard library is rebuilt with:
-
-```bash
-ANDROID_HOME="$ANDROID_HOME" ANDROID_NDK_HOME="$ANDROID_NDK_HOME" ./wireguard-core/build-android.sh
+# 2. Run Go, Python release helper, and Android unit tests
 (cd wireguard-core && GOTOOLCHAIN=local go test ./...)
 python3 -m unittest discover -s .github/scripts -p "test_*.py" -v
+./gradlew testDebugUnitTest --no-daemon
+
+# 3. Build release APK (add -PuseDebugSigning=true for an unsigned/debug-signed local check)
+./gradlew assembleRelease --no-daemon
 ```
 
-`app/src/main/jniLibs/` is generated and intentionally not committed. Any release builder,
-including F-Droid, must run `wireguard-core/build-android.sh` before `assembleRelease` so the
-three `libwguserspace.so` ABI variants are packaged. Without the library the app still runs; the
-WireGuard screen reports that the embedded engine is unavailable on that ABI.
+`app/src/main/jniLibs/` is generated and intentionally not committed. Any release builder, including F-Droid, must run `wireguard-core/build-android.sh` before `assembleRelease` so all three `libwguserspace.so` ABI variants are packaged. Without the library the app still runs; the WireGuard screen reports that the embedded engine is unavailable on that ABI.
 
-## Releases
-
-Builds and releases are automated via GitHub Actions:
-- **CI (`Test & Build Debug APK`)**: Runs release helper unit tests, WireGuard Go tests/native build, and Android unit tests + debug APK build on pushes and pull requests to `main`.
-- **Release (`Build & Publish Release APK`)**: Manual `workflow_dispatch` supporting `pre-release` / `release` channels and strict SemVer `PATCH` / `MINOR` / `MAJOR` version bumps, APK SHA-256 checksums, F-Droid Fastlane changelogs, and grouped GitHub release notes.
+To sign release builds locally, create a gitignored `keystore.properties` (or set `OMG_KEYSTORE_PATH`, `OMG_KEYSTORE_PASSWORD`, `OMG_KEY_ALIAS`, `OMG_KEY_PASSWORD` environment variables).
 
 ## Attribution
 
 Hitster card mappings are based on [songseeker-hitster-playlists](https://github.com/andygruber/songseeker-hitster-playlists) by Andreas Gruber, licensed under the MIT License. The bundled notice is stored in `app/src/main/assets/hitster_mappings/LICENSE_songseeker_MIT.txt`.
 
-WireGuard is provided by `wireguard-go`; QR decoding by ZXing; playback by AndroidX Media3; camera by CameraX; networking by OkHttp;.
+WireGuard is provided by `wireguard-go`; QR decoding by ZXing; playback by AndroidX Media3; camera by CameraX; networking by OkHttp.
 
 ## License
 
-Licensed under the [GNU General Public License v3.0](LICENSE).
+Open Music Guessr is free software licensed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE) for the full text.

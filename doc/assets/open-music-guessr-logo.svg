@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#17152B"/>
+      <stop offset="100%" stop-color="#0B0A16"/>
+    </linearGradient>
+    <linearGradient id="disc" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF5CAE"/>
+      <stop offset="100%" stop-color="#FF2E93"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <g transform="translate(256 256) scale(4.35) translate(-54 -54)">
+    <!-- Outer neon pink vinyl disc -->
+    <circle cx="54" cy="54" r="34" fill="url(#disc)"/>
+    <!-- Inner dark vinyl groove -->
+    <circle cx="54" cy="54" r="22" fill="#0B0A16"/>
+    <!-- Electric cyan center label -->
+    <circle cx="54" cy="54" r="10" fill="#00E5FF"/>
+    <!-- Gold spindle dot -->
+    <circle cx="54" cy="54" r="2" fill="#FFD166"/>
+    <!-- Four-point neon sparkle -->
+    <path fill="#00E5FF" d="M72,30l3,6l6,3l-6,3l-3,6l-3,-6l-6,-3l6,-3z"/>
+  </g>
+</svg>
