@@ -105,7 +105,7 @@ class ScannerViewModel @Inject constructor(
 
     fun onQrDecoded(raw: String) {
         val trimmed = raw.trim()
-        if (trimmed.isEmpty() || busy) return
+        if (trimmed.isEmpty() || busy || _uiState.value !is ScannerUiState.Idle) return
         resolve(trimmed, overrideSku = null, overrideCardNumber = null)
     }
 

@@ -1,17 +1,28 @@
 package com.openmusicguessr.app.feature.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -19,17 +30,25 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.openmusicguessr.app.R
+import com.openmusicguessr.app.core.model.SourceAvailability
+import com.openmusicguessr.app.ui.components.errorDotColor
+import com.openmusicguessr.app.ui.components.inactiveDotColor
+import com.openmusicguessr.app.ui.components.successContentColor
+import com.openmusicguessr.app.ui.components.warningContentColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,7 +61,7 @@ fun MusicSourcesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    LaunchedEffect(Unit) {
         viewModel.refreshStatuses()
     }
 
@@ -65,19 +84,22 @@ fun MusicSourcesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+            contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text(
-                    text = stringResource(R.string.sources_active),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = stringResource(R.string.sources_active_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = stringResource(R.string.sources_active),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(R.string.sources_active_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             items(uiState.rows, key = { it.id }) { row ->
@@ -87,28 +109,92 @@ fun MusicSourcesScreen(
                     "navidrome" -> onConfigureNavidrome
                     else -> null
                 }
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                val icon = when (row.id) {
+                    "jellyfin" -> Icons.Rounded.Dns
+                    "navidrome" -> Icons.Rounded.LibraryMusic
+                    else -> Icons.Rounded.MusicNote
+                }
+                val dotColor = when (row.status.availability) {
+                    SourceAvailability.ONLINE -> successContentColor()
+                    SourceAvailability.OFFLINE -> errorDotColor()
+                    SourceAvailability.CONNECTING -> warningContentColor()
+                    SourceAvailability.NOT_CONFIGURED -> inactiveDotColor()
+                }
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (row.isActive) {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                    ),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = configure != null) { configure?.invoke() },
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             RadioButton(
                                 selected = row.isActive,
                                 onClick = { viewModel.setActiveSource(row.id) },
                             )
-                            Column(modifier = Modifier.weight(1f)) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (row.isActive) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest
+                                },
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = if (row.isActive) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 6.dp),
+                            ) {
                                 Text(
                                     text = stringResource(row.labelRes),
                                     style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
-                                Text(
-                                    text = statusText(row),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .background(dotColor, CircleShape),
+                                    )
+                                    Text(
+                                        text = statusText(row),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
-                            IconButton(onClick = { configure?.invoke() }, enabled = configure != null) {
+                            if (configure != null) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                     contentDescription = stringResource(R.string.action_configure),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -117,7 +203,7 @@ fun MusicSourcesScreen(
                                 selected = row.isFallback,
                                 onClick = { viewModel.setFallback(row.id, !row.isFallback) },
                                 label = { Text(stringResource(R.string.sources_fallback)) },
-                                modifier = Modifier.padding(start = 48.dp, top = 4.dp),
+                                modifier = Modifier.padding(start = 52.dp, top = 6.dp),
                             )
                         }
                     }
@@ -129,7 +215,7 @@ fun MusicSourcesScreen(
                     text = stringResource(R.string.sources_extension_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
+                    modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
                 )
             }
         }
@@ -138,16 +224,10 @@ fun MusicSourcesScreen(
 
 @Composable
 private fun statusText(row: SourceRow): String = when (row.status.availability) {
-    com.openmusicguessr.app.core.model.SourceAvailability.NOT_CONFIGURED ->
-        stringResource(R.string.not_configured)
-
-    com.openmusicguessr.app.core.model.SourceAvailability.CONNECTING ->
-        stringResource(R.string.status_loading)
-
-    com.openmusicguessr.app.core.model.SourceAvailability.OFFLINE ->
-        stringResource(R.string.sources_offline)
-
-    com.openmusicguessr.app.core.model.SourceAvailability.ONLINE ->
+    SourceAvailability.NOT_CONFIGURED -> stringResource(R.string.not_configured)
+    SourceAvailability.CONNECTING -> stringResource(R.string.status_loading)
+    SourceAvailability.OFFLINE -> stringResource(R.string.sources_offline)
+    SourceAvailability.ONLINE ->
         row.status.trackCount?.let {
             stringResource(R.string.sources_songs_count, it)
         } ?: stringResource(R.string.sources_connected)

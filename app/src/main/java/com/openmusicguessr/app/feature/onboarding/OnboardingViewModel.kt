@@ -7,10 +7,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.openmusicguessr.app.core.datastore.UserPreferencesStore
 import com.openmusicguessr.app.core.model.AppLanguage
+import com.openmusicguessr.app.core.source.MusicSourceRegistry
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -18,11 +21,16 @@ import javax.inject.Inject
 data class OnboardingUiState(
     val step: Int = 1,
     val language: AppLanguage? = null,
-)
+    val configuredSourceIds: Set<String> = emptySet(),
+) {
+    val hasConfiguredSource: Boolean
+        get() = configuredSourceIds.isNotEmpty()
+}
 
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val userPreferencesStore: UserPreferencesStore,
+    private val sourceRegistry: MusicSourceRegistry,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -36,6 +44,19 @@ class OnboardingViewModel @Inject constructor(
             val preferences = userPreferencesStore.current()
             _uiState.update {
                 it.copy(language = preferences.appLanguage.takeIf { language -> language != AppLanguage.SYSTEM })
+            }
+        }
+        viewModelScope.launch {
+            val sources = sourceRegistry.all()
+            if (sources.isEmpty()) return@launch
+            combine(
+                sources.map { source ->
+                    source.isConfigured.map { configured -> if (configured) source.id.value else null }
+                },
+            ) { ids ->
+                ids.filterNotNull().toSet()
+            }.collect { configured ->
+                _uiState.update { it.copy(configuredSourceIds = configured) }
             }
         }
     }

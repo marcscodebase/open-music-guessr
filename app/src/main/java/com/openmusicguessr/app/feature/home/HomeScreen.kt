@@ -5,9 +5,13 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,28 +20,34 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,8 +55,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,8 +71,13 @@ import com.openmusicguessr.app.core.model.WireGuardMode
 import com.openmusicguessr.app.core.model.WireGuardTunnelState
 import com.openmusicguessr.app.ui.components.KeepScreenOn
 import com.openmusicguessr.app.ui.components.MysteryVinyl
+import com.openmusicguessr.app.ui.components.StatusPill
+import com.openmusicguessr.app.ui.components.errorDotColor
+import com.openmusicguessr.app.ui.components.inactiveDotColor
+import com.openmusicguessr.app.ui.components.successContentColor
+import com.openmusicguessr.app.ui.components.warningContentColor
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     onScan: () -> Unit,
@@ -73,7 +91,7 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showRules by remember { mutableStateOf(false) }
 
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    LaunchedEffect(Unit) {
         viewModel.refreshSourceStatus()
     }
 
@@ -81,8 +99,8 @@ fun HomeScreen(
 
     val pulse = rememberInfiniteTransition(label = "hero")
     val scale by pulse.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.04f,
+        initialValue = 0.97f,
+        targetValue = 1.03f,
         animationSpec = infiniteRepeatable(
             animation = tween(2_400),
             repeatMode = RepeatMode.Reverse,
@@ -98,66 +116,83 @@ fun HomeScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // Top status bar: scrollable status pills + pinned settings icon
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                AssistChip(
-                    onClick = onMusicSources,
-                    label = {
-                        Text(
-                            text = sourcePillText(state),
-                            style = MaterialTheme.typography.labelMedium,
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StatusPill(
+                        text = sourcePillText(state),
+                        dotColor = sourceDotColor(state),
+                        onClick = onMusicSources,
+                    )
+                    if (state.wireGuardConfigured) {
+                        StatusPill(
+                            text = vpnPillText(state),
+                            dotColor = vpnDotColor(state),
+                            onClick = onWireGuard,
                         )
-                    },
-                )
-                if (state.wireGuardConfigured) {
-                    AssistChip(
-                        onClick = onWireGuard,
-                        label = {
-                            Text(
-                                text = vpnPillText(state),
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        },
-                    )
+                    }
                 }
-                Spacer(modifier = Modifier.weight(1f))
-                IconButton(onClick = onSettings) {
-                    Icon(
-                        imageVector = Icons.Filled.Settings,
-                        contentDescription = stringResource(R.string.cd_settings),
-                    )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    IconButton(onClick = onSettings) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(R.string.cd_settings),
+                        )
+                    }
                 }
             }
 
-            Text(
-                text = stringResource(R.string.home_title),
-                style = MaterialTheme.typography.displayMedium,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = stringResource(R.string.home_tagline),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.home_title),
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(R.string.home_tagline),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
 
-            Box(modifier = Modifier.scale(scale)) {
-                MysteryVinyl(spinning = false, modifier = Modifier.size(200.dp))
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 2.dp)
+                    .scale(scale),
+            ) {
+                MysteryVinyl(spinning = false, modifier = Modifier.size(168.dp))
             }
 
             Button(
                 onClick = onScan,
+                shape = RoundedCornerShape(28.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(76.dp),
+                    .height(66.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Filled.QrCodeScanner,
+                    imageVector = Icons.Rounded.QrCodeScanner,
                     contentDescription = null,
                     modifier = Modifier.size(28.dp),
                 )
@@ -165,10 +200,19 @@ fun HomeScreen(
                 Text(
                     text = stringResource(R.string.home_scan_qr),
                     style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -176,6 +220,7 @@ fun HomeScreen(
                     Text(
                         text = stringResource(R.string.home_trigger_mode),
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         TriggerMode.entries.forEachIndexed { index, mode ->
@@ -188,13 +233,16 @@ fun HomeScreen(
                                 ),
                                 label = {
                                     Text(
-                                        stringResource(
+                                        text = stringResource(
                                             when (mode) {
                                                 TriggerMode.GYROSENSOR -> R.string.trigger_gyro
                                                 TriggerMode.COUNTDOWN -> R.string.trigger_countdown
                                                 TriggerMode.INSTANT -> R.string.trigger_instant
                                             },
                                         ),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 },
                             )
@@ -215,10 +263,13 @@ fun HomeScreen(
                     Text(
                         text = stringResource(R.string.home_duration_mode),
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         DurationMode.entries.forEach { mode ->
                             FilterChip(
@@ -226,7 +277,7 @@ fun HomeScreen(
                                 onClick = { viewModel.setDurationMode(mode) },
                                 label = {
                                     Text(
-                                        stringResource(
+                                        text = stringResource(
                                             when (mode) {
                                                 DurationMode.FULL -> R.string.duration_full
                                                 DurationMode.CLIP_30S -> R.string.duration_30
@@ -234,6 +285,8 @@ fun HomeScreen(
                                                 DurationMode.CLIP_60S -> R.string.duration_60
                                             },
                                         ),
+                                        maxLines = 1,
+                                        softWrap = false,
                                     )
                                 },
                             )
@@ -246,37 +299,100 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { showRules = true },
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(52.dp),
-                ) {
-                    Icon(imageVector = Icons.Filled.Info, contentDescription = null)
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(stringResource(R.string.home_game_rules))
-                }
-                OutlinedButton(
-                    onClick = onHistory,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(52.dp),
+                        .height(54.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.History,
-                        contentDescription = stringResource(R.string.cd_history),
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
                     )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(stringResource(R.string.home_history))
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        text = stringResource(R.string.home_game_rules),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                FilledTonalButton(
+                    onClick = onHistory,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(54.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.History,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        text = stringResource(R.string.home_history),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
 
             state.rockCardCount?.let { count ->
-                AssistChip(
-                    onClick = onEditionCheck,
-                    label = { Text(stringResource(R.string.home_edition_check_rock, count)) },
-                )
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onEditionCheck),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier.size(44.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.FactCheck,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.home_edition_check_rock, count),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = stringResource(R.string.home_edition_check_subtitle, count),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
+
+            Spacer(modifier = Modifier.height(4.dp))
         }
     }
 
@@ -285,13 +401,16 @@ fun HomeScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
                     .padding(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
                     text = stringResource(R.string.rules_title),
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 4.dp),
                 )
                 RuleEntry(R.string.rules_original_title, R.string.rules_original_body)
                 RuleEntry(R.string.rules_pro_title, R.string.rules_pro_body)
@@ -304,16 +423,49 @@ fun HomeScreen(
 
 @Composable
 private fun RuleEntry(titleRes: Int, bodyRes: Int) {
-    Column {
-        Text(
-            text = stringResource(titleRes),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = stringResource(bodyRes),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(titleRes),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = stringResource(bodyRes),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun sourceDotColor(state: HomeUiState): Color = when (state.sourceStatus.availability) {
+    SourceAvailability.ONLINE -> successContentColor()
+    SourceAvailability.OFFLINE -> errorDotColor()
+    SourceAvailability.CONNECTING -> warningContentColor()
+    SourceAvailability.NOT_CONFIGURED -> warningContentColor()
+}
+
+@Composable
+private fun vpnDotColor(state: HomeUiState): Color {
+    if (state.preferences.wireGuardMode == WireGuardMode.OFF) return inactiveDotColor()
+    return when (state.wireGuardStatus.state) {
+        WireGuardTunnelState.CONNECTED -> successContentColor()
+        WireGuardTunnelState.DIRECT_LOCAL -> successContentColor()
+        WireGuardTunnelState.CONNECTING -> warningContentColor()
+        WireGuardTunnelState.ERROR -> errorDotColor()
+        WireGuardTunnelState.DISCONNECTED -> inactiveDotColor()
     }
 }
 

@@ -46,6 +46,12 @@
     <string name="onboarding_source_subtitle">Wähle die Bibliothek, aus der Open Music Guessr abspielen soll. Kein Spotify-Konto nötig.</string>
     <string name="onboarding_configure_now">Jetzt einrichten</string>
     <string name="onboarding_skip_later">Später einrichten</string>
+    <string name="onboarding_continue">Weiter</string>
+    <string name="onboarding_source_configured">Eingerichtet</string>
+    <string name="onboarding_source_jellyfin_desc">Von deinem eigenen Jellyfin-Server streamen</string>
+    <string name="onboarding_source_navidrome_desc">Von Navidrome oder Subsonic streamen</string>
+    <string name="onboarding_source_local_desc">Audiodateien auf diesem Gerät abspielen</string>
+    <string name="onboarding_wireguard_desc">Optionaler VPN-Tunnel für unterwegs</string>
     <string name="onboarding_tutorial_title">DJ in drei Schritten</string>
     <string name="onboarding_tutorial_step1">Scanne den QR-Code einer Hitster-Karte mit der Kamera.</string>
     <string name="onboarding_tutorial_step2">Drehe das Handy mit dem Display nach unten oder warte auf den Countdown – nicht spicken!</string>
@@ -84,6 +90,7 @@
     <string name="home_history">Rundenverlauf</string>
     <string name="home_edition_check">Edition prüfen</string>
     <string name="home_edition_check_rock">Hitster Rock prüfen (%1$d)</string>
+    <string name="home_edition_check_subtitle">%1$d Karten in deiner Bibliothek prüfen</string>
     <string name="rules_title">Hitster-Spielmodi</string>
     <string name="rules_original_title">Original</string>
     <string name="rules_original_body">Ordne jede Karte dem richtigen Jahr auf deiner Zeitlinie zu. Wer zuerst zehn Karten hat, gewinnt.</string>
@@ -108,6 +115,7 @@
     <string name="sources_offline">Offline</string>
     <string name="sources_songs_count">%1$d Titel</string>
     <string name="sources_extension_note">Jede Musikquelle ist ein eigenes Modul. Neue Backends erscheinen hier automatisch.</string>
+    <string name="source_section_streaming_scope">Streaming &amp; Bereich</string>
 
     <!-- Jellyfin -->
     <string name="jellyfin_title">Jellyfin</string>
@@ -145,6 +153,9 @@
     <string name="jellyfin_invalid_url">Gib eine gültige Server-URL ein.</string>
     <string name="jellyfin_credentials_required">Gib Benutzername und Passwort ein.</string>
     <string name="jellyfin_login_failed">Anmeldung fehlgeschlagen: %1$s</string>
+    <string name="jellyfin_connected_title">Verbunden</string>
+    <string name="password_show">Passwort anzeigen</string>
+    <string name="password_hide">Passwort verbergen</string>
     <string name="jellyfin_scope_load_failed">Bibliotheken oder Playlists konnten nicht geladen werden</string>
     <string name="jellyfin_library_scope">Bibliotheken</string>
     <string name="jellyfin_playlist_scope">Playlists</string>
@@ -220,6 +231,7 @@
     <string name="manual_entry_raw_url">oder Karten-URL einfügen</string>
     <string name="manual_entry_submit">Karte öffnen</string>
     <string name="manual_entry_invalid_number">Gib eine Kartennummer zwischen 1 und %1$d ein.</string>
+    <string name="manual_entry_number_hint">1–%1$d</string>
     <string name="manual_entry_invalid_url">Diese URL ist kein unterstützter Kartencode.</string>
     <string name="scanner_processing">Karte wird aufgelöst…</string>
 
@@ -247,6 +259,9 @@
     <string name="player_revealed_title">Titel</string>
     <string name="player_revealed_artist">Interpret</string>
     <string name="player_revealed_source">Quelle</string>
+    <string name="player_revealed_badge">Lösung</string>
+    <string name="player_status_ready">Bereit machen</string>
+    <string name="player_status_error">Wiedergabeproblem</string>
     <string name="player_change_match">Falscher Song? Anderen Treffer wählen</string>
     <string name="player_match_exact">Exakter Treffer</string>
     <string name="player_match_fuzzy">Ähnlicher Treffer</string>
@@ -286,6 +301,8 @@
     <string name="edition_check_missing">Fehlt</string>
     <string name="edition_check_manual">Override</string>
     <string name="edition_check_export">Fehlende Titel exportieren</string>
+    <string name="edition_check_filter_all">Alle</string>
+    <string name="edition_check_cancel">Prüfung stoppen</string>
     <string name="edition_check_empty">Starte eine Prüfung, um das Ergebnis für jede Karte zu sehen.</string>
     <string name="edition_check_running">Bibliothek wird geprüft…</string>
     <string name="edition_check_score">%1$d%%</string>
@@ -367,6 +384,7 @@
     <!-- Database settings -->
     <string name="database_title">Hitster-Datenbank</string>
     <string name="database_bundled_editions">Mitgelieferte Editionen</string>
+    <string name="database_actions_title">Sync &amp; Cache</string>
     <string name="database_sync">Hitster-Datenbank synchronisieren</string>
     <string name="database_sync_success">Datenbank synchronisiert</string>
     <string name="database_sync_failure">Sync fehlgeschlagen: %1$s</string>
@@ -386,6 +404,9 @@
 
     <!-- Gameplay settings -->
     <string name="gameplay_title">Spielablauf</string>
+    <string name="gameplay_section_playback">Wiedergabe &amp; Auslöser</string>
+    <string name="gameplay_section_behavior">Verhalten</string>
+    <string name="gameplay_section_region_language">Region &amp; Sprache</string>
     <string name="gameplay_trigger">Standard-Auslöser</string>
     <string name="gameplay_countdown">Countdown-Länge</string>
     <string name="gameplay_duration">Standard-Spieldauer</string>
@@ -415,7 +436,7 @@
 
     <!-- History -->
     <string name="history_title">Rundenverlauf</string>
-    <string name="history_hidden_row">Karte #%1$s · Zum Anzeigen tippen</string>
+    <string name="history_card_title">Karte #%1$s</string>
     <string name="history_clear">Verlauf löschen</string>
     <string name="history_clear_title">Rundenverlauf löschen?</string>
     <string name="history_clear_body">Alle Runden dieser Sitzung werden entfernt.</string>

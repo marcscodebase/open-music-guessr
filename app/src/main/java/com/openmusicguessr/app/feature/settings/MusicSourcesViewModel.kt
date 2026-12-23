@@ -3,9 +3,7 @@ package com.openmusicguessr.app.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.openmusicguessr.app.core.datastore.UserPreferencesStore
-import com.openmusicguessr.app.core.model.SourceAvailability
 import com.openmusicguessr.app.core.model.SourceStatus
-import com.openmusicguessr.app.core.model.UserPreferences
 import com.openmusicguessr.app.core.source.MusicSourceRegistry
 import com.openmusicguessr.app.core.source.api.MusicSource
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,11 +34,8 @@ class MusicSourcesViewModel @Inject constructor(
 
     private val sources: List<MusicSource> = registry.all()
 
-    private val preferences = userPreferencesStore.preferences
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferences())
-
     val uiState: StateFlow<MusicSourcesUiState> = combine(
-        preferences,
+        userPreferencesStore.preferences,
         combine(sources.map { it.status }) { it.toList() },
     ) { prefs, statuses ->
         MusicSourcesUiState(

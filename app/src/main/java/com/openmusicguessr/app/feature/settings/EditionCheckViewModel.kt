@@ -18,6 +18,7 @@ import com.openmusicguessr.app.core.source.api.SourceTrack
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
 import javax.inject.Inject
 
 data class EditionCheckRow(
@@ -35,6 +37,7 @@ data class EditionCheckRow(
     val matchedLabel: String? = null,
     val matchedTrackId: String? = null,
     val sourceNameRes: Int = 0,
+    val checked: Boolean = false,
 )
 
 enum class EditionCheckError {
@@ -55,10 +58,10 @@ data class EditionCheckUiState(
     val candidatesLoading: Boolean = false,
     val previewTrackId: String? = null,
 ) {
-    val exactCount: Int get() = rows.count { it.quality == MatchQuality.EXACT }
-    val fuzzyCount: Int get() = rows.count { it.quality == MatchQuality.FUZZY }
-    val missingCount: Int get() = rows.count { it.quality == MatchQuality.MISSING }
-    val manualCount: Int get() = rows.count { it.quality == MatchQuality.MANUAL_OVERRIDE }
+    val exactCount: Int get() = rows.count { it.checked && it.quality == MatchQuality.EXACT }
+    val fuzzyCount: Int get() = rows.count { it.checked && it.quality == MatchQuality.FUZZY }
+    val missingCount: Int get() = rows.count { it.checked && it.quality == MatchQuality.MISSING }
+    val manualCount: Int get() = rows.count { it.checked && it.quality == MatchQuality.MANUAL_OVERRIDE }
 }
 
 @HiltViewModel
@@ -79,11 +82,14 @@ class EditionCheckViewModel @Inject constructor(
     private val preferencesState = userPreferencesStore.preferences
         .stateIn(viewModelScope, SharingStarted.Eagerly, com.openmusicguessr.app.core.model.UserPreferences())
 
+    private var previewJob: Job? = null
     private var previewStopJob: Job? = null
     private var checkJob: Job? = null
+    private var loadJob: Job? = null
+    private var candidatesJob: Job? = null
 
     init {
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             datasetRepository.ensureBundledImported()
             loadEdition(_uiState.value.selectedSku)
         }
@@ -91,6 +97,11 @@ class EditionCheckViewModel @Inject constructor(
 
     fun selectEdition(sku: String) {
         checkJob?.cancel()
+        checkJob = null
+        loadJob?.cancel()
+        candidatesJob?.cancel()
+        candidatesJob = null
+        stopPreview()
         _uiState.update {
             it.copy(
                 selectedSku = sku,
@@ -99,20 +110,30 @@ class EditionCheckViewModel @Inject constructor(
                 total = 0,
                 isChecking = false,
                 error = null,
+                candidateCard = null,
+                candidates = emptyList(),
+                candidatesLoading = false,
             )
         }
-        viewModelScope.launch { loadEdition(sku) }
+        loadJob = viewModelScope.launch { loadEdition(sku) }
     }
 
     private suspend fun loadEdition(sku: String) {
         val cards = runCatching { datasetRepository.getCards(sku) }.getOrDefault(emptyList())
+        coroutineContext.ensureActive()
         if (cards.isEmpty()) {
             _uiState.update { it.copy(error = EditionCheckError.CARD_LOAD_FAILED) }
             return
         }
         _uiState.update {
-            it.copy(rows = cards.map { card -> EditionCheckRow(card) }, total = cards.size)
+            it.copy(rows = cards.map { card -> EditionCheckRow(card) }, total = cards.size, error = null)
         }
+    }
+
+    fun cancelCheck() {
+        checkJob?.cancel()
+        checkJob = null
+        _uiState.update { it.copy(isChecking = false) }
     }
 
     fun startCheck() {
@@ -131,9 +152,10 @@ class EditionCheckViewModel @Inject constructor(
             }
             val cards = _uiState.value.rows.map { it.card }
             if (cards.isEmpty()) return@launch
-            _uiState.update { it.copy(isChecking = true, progress = 0, error = null) }
-            val rows = ArrayList<EditionCheckRow>(cards.size)
+            val initialRows = cards.map { EditionCheckRow(card = it, checked = false) }
+            _uiState.update { it.copy(rows = initialRows, isChecking = true, progress = 0, error = null) }
             cards.forEachIndexed { index, card ->
+                coroutineContext.ensureActive()
                 val resolved = ResolvedHitsterCard(
                     sku = card.sku,
                     cardNumber = card.cardNumber,
@@ -145,15 +167,29 @@ class EditionCheckViewModel @Inject constructor(
                     resolutionSource = card.resolutionSource,
                 )
                 val match = matchingEngine.findBestMatch(resolved, source)
-                rows += EditionCheckRow(
+                coroutineContext.ensureActive()
+                val updatedRow = EditionCheckRow(
                     card = card,
                     quality = match.quality,
                     score = match.score,
                     matchedLabel = match.matchedTrack?.let { "${it.title} · ${it.artist}" },
                     matchedTrackId = match.matchedTrack?.trackId,
                     sourceNameRes = source.displayNameRes,
+                    checked = true,
                 )
-                _uiState.update { it.copy(rows = rows.toList(), progress = index + 1) }
+                _uiState.update { state ->
+                    state.copy(
+                        rows = state.rows.map { row ->
+                            if (row.card.sku == card.sku && row.card.cardNumber == card.cardNumber) {
+                                // Preserve a manual override saved concurrently while checking.
+                                if (row.checked && row.quality == MatchQuality.MANUAL_OVERRIDE) row else updatedRow
+                            } else {
+                                row
+                            }
+                        },
+                        progress = index + 1,
+                    )
+                }
             }
             _uiState.update { it.copy(isChecking = false) }
         }
@@ -161,22 +197,32 @@ class EditionCheckViewModel @Inject constructor(
 
     fun preview(card: HitsterCard) {
         val source = activeSource() ?: return
+        val existingRow = _uiState.value.rows.firstOrNull { it.card.cardNumber == card.cardNumber }
+        val existingTrackId = existingRow?.matchedTrackId
+        if (existingTrackId != null && _uiState.value.previewTrackId == existingTrackId) {
+            stopPreview()
+            return
+        }
+        previewJob?.cancel()
         previewStopJob?.cancel()
-        viewModelScope.launch {
-            val resolved = ResolvedHitsterCard(
-                sku = card.sku,
-                cardNumber = card.cardNumber,
-                title = card.title,
-                artist = card.artist,
-                year = card.year,
-                isrc = card.isrc,
-                resolutionSource = card.resolutionSource,
-            )
-            val match = matchingEngine.findBestMatch(resolved, source)
-            val track = match.matchedTrack ?: return@launch
-            val media = source.resolvePlaybackMedia(track.trackId).getOrNull() ?: return@launch
+        previewJob = viewModelScope.launch {
+            val trackId = existingTrackId ?: run {
+                val resolved = ResolvedHitsterCard(
+                    sku = card.sku,
+                    cardNumber = card.cardNumber,
+                    title = card.title,
+                    artist = card.artist,
+                    year = card.year,
+                    isrc = card.isrc,
+                    spotifyTrackId = card.spotifyTrackId,
+                    resolutionSource = card.resolutionSource,
+                )
+                matchingEngine.findBestMatch(resolved, source).matchedTrack?.trackId
+            } ?: return@launch
+            val media = source.resolvePlaybackMedia(trackId).getOrNull() ?: return@launch
+            coroutineContext.ensureActive()
             previewEngine.play(media.uri, media.headers)
-            _uiState.update { it.copy(previewTrackId = track.trackId) }
+            _uiState.update { it.copy(previewTrackId = trackId) }
             previewStopJob = viewModelScope.launch {
                 delay(15_000L)
                 previewEngine.stop()
@@ -187,9 +233,11 @@ class EditionCheckViewModel @Inject constructor(
 
     fun previewCandidate(track: SourceTrack) {
         val source = activeSource() ?: return
+        previewJob?.cancel()
         previewStopJob?.cancel()
-        viewModelScope.launch {
+        previewJob = viewModelScope.launch {
             val media = source.resolvePlaybackMedia(track.trackId).getOrNull() ?: return@launch
+            coroutineContext.ensureActive()
             previewEngine.play(media.uri, media.headers)
             _uiState.update { it.copy(previewTrackId = track.trackId) }
             previewStopJob = viewModelScope.launch {
@@ -201,15 +249,26 @@ class EditionCheckViewModel @Inject constructor(
     }
 
     fun stopPreview() {
+        previewJob?.cancel()
+        previewJob = null
         previewStopJob?.cancel()
+        previewStopJob = null
         previewEngine.stop()
         _uiState.update { it.copy(previewTrackId = null) }
     }
 
     fun openCandidates(card: HitsterCard) {
+        candidatesJob?.cancel()
+        candidatesJob = null
+        val source = activeSource()
+        if (source == null) {
+            _uiState.update {
+                it.copy(candidateCard = card, candidatesLoading = false, candidates = emptyList())
+            }
+            return
+        }
         _uiState.update { it.copy(candidateCard = card, candidatesLoading = true, candidates = emptyList()) }
-        val source = activeSource() ?: return
-        viewModelScope.launch {
+        candidatesJob = viewModelScope.launch {
             val resolved = ResolvedHitsterCard(
                 sku = card.sku,
                 cardNumber = card.cardNumber,
@@ -217,11 +276,19 @@ class EditionCheckViewModel @Inject constructor(
                 artist = card.artist,
                 year = card.year,
                 isrc = card.isrc,
+                spotifyTrackId = card.spotifyTrackId,
                 resolutionSource = card.resolutionSource,
             )
             val candidates = runCatching { matchingEngine.findCandidates(resolved, source) }
                 .getOrDefault(emptyList())
-            _uiState.update { it.copy(candidatesLoading = false, candidates = candidates) }
+            coroutineContext.ensureActive()
+            _uiState.update { state ->
+                if (state.candidateCard?.sku == card.sku && state.candidateCard.cardNumber == card.cardNumber) {
+                    state.copy(candidatesLoading = false, candidates = candidates)
+                } else {
+                    state
+                }
+            }
         }
     }
 
@@ -242,16 +309,19 @@ class EditionCheckViewModel @Inject constructor(
             runCatching { datasetRepository.saveOverride(entity) }
             stopPreview()
             _uiState.update { state ->
+                val isSameCandidate = state.candidateCard?.sku == card.sku &&
+                    state.candidateCard.cardNumber == card.cardNumber
                 state.copy(
-                    candidateCard = null,
-                    candidates = emptyList(),
+                    candidateCard = if (isSameCandidate) null else state.candidateCard,
+                    candidates = if (isSameCandidate) emptyList() else state.candidates,
                     rows = state.rows.map { row ->
-                        if (row.card.cardNumber == card.cardNumber) {
+                        if (row.card.sku == card.sku && row.card.cardNumber == card.cardNumber) {
                             row.copy(
                                 quality = MatchQuality.MANUAL_OVERRIDE,
                                 score = 1.0,
                                 matchedLabel = "${track.title} · ${track.artist}",
                                 matchedTrackId = track.trackId,
+                                checked = true,
                             )
                         } else {
                             row
@@ -263,12 +333,14 @@ class EditionCheckViewModel @Inject constructor(
     }
 
     fun dismissCandidates() {
+        candidatesJob?.cancel()
+        candidatesJob = null
         stopPreview()
-        _uiState.update { it.copy(candidateCard = null, candidates = emptyList()) }
+        _uiState.update { it.copy(candidateCard = null, candidates = emptyList(), candidatesLoading = false) }
     }
 
     fun exportMissingCsv(header: String): String {
-        val missing = _uiState.value.rows.filter { it.quality == MatchQuality.MISSING }
+        val missing = _uiState.value.rows.filter { it.checked && it.quality == MatchQuality.MISSING }
         return buildString {
             appendLine(header)
             missing.forEach { row ->
@@ -281,13 +353,19 @@ class EditionCheckViewModel @Inject constructor(
     }
 
     fun refreshCardLoad() {
-        viewModelScope.launch { loadEdition(_uiState.value.selectedSku) }
+        loadJob?.cancel()
+        _uiState.update { it.copy(error = null) }
+        loadJob = viewModelScope.launch { loadEdition(_uiState.value.selectedSku) }
     }
 
     private fun activeSource(): MusicSource? =
         sourceRegistry.get(preferencesState.value.activeSourceId)
 
     override fun onCleared() {
+        checkJob?.cancel()
+        loadJob?.cancel()
+        candidatesJob?.cancel()
+        previewJob?.cancel()
         previewStopJob?.cancel()
         previewEngine.stop()
         super.onCleared()

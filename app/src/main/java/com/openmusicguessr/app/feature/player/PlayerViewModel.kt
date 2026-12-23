@@ -177,7 +177,7 @@ class PlayerViewModel @Inject constructor(
                         it.copy(
                             phase = PlayerPhase.ERROR,
                             errorKind = PlayerErrorKind.RESOLVE,
-                            errorDetail = resolved.detail,
+                            errorDetail = ErrorSanitizer.sanitize(resolved.detail),
                         )
                     }
                     return@launch
