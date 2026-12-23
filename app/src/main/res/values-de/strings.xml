@@ -63,6 +63,7 @@
     <string name="home_vpn_off">VPN aus</string>
     <string name="home_vpn_direct">LAN direkt</string>
     <string name="home_vpn_active">VPN aktiv</string>
+    <string name="home_vpn_mode">VPN: %1$s</string>
     <string name="home_vpn_error">VPN-Fehler</string>
     <string name="home_trigger_mode">Auslöser</string>
     <string name="trigger_gyro">Umdrehen</string>
