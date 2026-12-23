@@ -1,0 +1,7 @@
+- offline: Add per-edition Jellyfin downloads to /Music
+- player: Keep new media paused until trigger starts playback
+- ui: Polish screens and fix qr scanner rotation decoding
+- jellyfin: Add Quick Connect login and scheme-optional server URLs
+- player,scanner: Preserve reveal on override and add source fallback matching
+- onboarding: Persist selected source and harden first-run resolution
+- app: Guard navigation, resolution, scanner and playback recovery
