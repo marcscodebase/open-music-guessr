@@ -2,6 +2,7 @@ package com.openmusicguessr.app.core.audio
 
 import android.content.Context
 import android.os.Looper
+import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -251,7 +252,7 @@ class HitsterAudioPlayer @Inject constructor(
         val metadata = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
-            .setArtworkUri(artworkUrl?.let { android.net.Uri.parse(it) })
+            .setArtworkUri(artworkUrl?.toUri())
             .build()
         revealedMetadata = metadata
         // Republish through the session listener without touching the prepared media item, so

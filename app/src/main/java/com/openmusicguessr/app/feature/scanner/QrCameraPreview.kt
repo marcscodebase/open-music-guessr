@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -68,7 +69,7 @@ fun QrCameraPreview(
     var activeAnalyzer by remember { mutableStateOf<QrCodeAnalyzer?>(null) }
     var camera by remember { mutableStateOf<Camera?>(null) }
     var focusPoint by remember { mutableStateOf<Offset?>(null) }
-    var focusTrigger by remember { mutableStateOf(0) }
+    var focusTrigger by remember { mutableIntStateOf(0) }
     val focusAlpha = remember { Animatable(0f) }
     val focusScale = remember { Animatable(1.5f) }
 
