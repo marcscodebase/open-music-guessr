@@ -324,6 +324,7 @@ fun ScannerScreen(
                     state = state,
                     onDismiss = viewModel::dismissError,
                     onRetry = viewModel::retry,
+                    onPlayAnyway = viewModel::openFailureCardInPlayer,
                     onOpenSources = {
                         viewModel.dismissError()
                         onOpenSources()
@@ -447,9 +448,11 @@ private fun ResolveErrorSheet(
     state: ScannerUiState.Failure,
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
+    onPlayAnyway: () -> Unit,
     onOpenSources: () -> Unit,
     onOpenWireGuard: () -> Unit,
 ) {
+    var revealName by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -473,6 +476,7 @@ private fun ResolveErrorSheet(
                     state.reason == ScannerFailure.INVALID_CODE -> stringResource(R.string.scanner_unknown_qr)
                     state.reason == ScannerFailure.NOT_FOUND -> stringResource(R.string.scanner_error_not_found)
                     state.reason == ScannerFailure.OFFLINE -> stringResource(R.string.scanner_error_network)
+                    state.reason == ScannerFailure.NO_SOURCE -> stringResource(R.string.scanner_no_source_configured)
                     else -> stringResource(R.string.scanner_error_generic, state.detail.orEmpty())
                 },
                 style = MaterialTheme.typography.bodyLarge,
@@ -483,6 +487,29 @@ private fun ResolveErrorSheet(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            if (state.card != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.scanner_reveal_name_toggle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    androidx.compose.material3.Switch(
+                        checked = revealName,
+                        onCheckedChange = { revealName = it },
+                    )
+                }
+                if (revealName) {
+                    Text(
+                        text = "${state.card.title} · ${state.card.artist}" +
+                            (state.card.year?.let { " · $it" } ?: ""),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(4.dp))
             Button(
@@ -500,6 +527,16 @@ private fun ResolveErrorSheet(
                     .height(52.dp),
             ) {
                 Text(stringResource(R.string.scanner_scan_next))
+            }
+            if (state.card != null && revealName) {
+                OutlinedButton(
+                    onClick = onPlayAnyway,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                ) {
+                    Text(stringResource(R.string.scanner_pick_manually))
+                }
             }
             if (state.reason == ScannerFailure.OFFLINE) {
                 TextButton(onClick = onOpenWireGuard) {

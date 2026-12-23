@@ -127,6 +127,10 @@
     <string name="jellyfin_test_success">%1$s · %2$d Titel</string>
     <string name="jellyfin_test_failure">Verbindung fehlgeschlagen: %1$s</string>
     <string name="jellyfin_login_required">Zuerst Server-URL und Zugangsdaten eingeben.</string>
+    <string name="jellyfin_invalid_url">Gib eine gültige Server-URL ein.</string>
+    <string name="jellyfin_credentials_required">Gib Benutzername und Passwort ein.</string>
+    <string name="jellyfin_api_key_required">Gib einen API-Schlüssel ein.</string>
+    <string name="jellyfin_login_failed">Anmeldung fehlgeschlagen: %1$s</string>
     <string name="jellyfin_scope_load_failed">Bibliotheken oder Playlists konnten nicht geladen werden</string>
     <string name="jellyfin_library_scope">Bibliotheken</string>
     <string name="jellyfin_playlist_scope">Playlists</string>
@@ -144,6 +148,9 @@
     <string name="navidrome_test_success">%1$s · %2$d Titel</string>
     <string name="navidrome_test_failure">Verbindung fehlgeschlagen: %1$s</string>
     <string name="navidrome_login_required">Zuerst Server-URL und Zugangsdaten eingeben.</string>
+    <string name="navidrome_invalid_url">Gib eine gültige Server-URL ein.</string>
+    <string name="navidrome_credentials_required">Gib Benutzername und Passwort ein.</string>
+    <string name="navidrome_login_failed">Anmeldung fehlgeschlagen: %1$s</string>
     <string name="navidrome_playlist_scope">Playlists</string>
     <string name="navidrome_no_playlists">Keine Playlists gefunden</string>
 

@@ -10,8 +10,13 @@ import com.openmusicguessr.app.core.hitster.ResolveFailureReason
 import com.openmusicguessr.app.core.datastore.UserPreferencesStore
 import com.openmusicguessr.app.core.model.CardNumberNormalizer
 import com.openmusicguessr.app.core.model.EditionInfo
+import com.openmusicguessr.app.core.matching.TrackMatchingEngine
 import com.openmusicguessr.app.core.model.HitsterQrCode
+import com.openmusicguessr.app.core.model.MatchQuality
+import com.openmusicguessr.app.core.model.ResolvedHitsterCard
 import com.openmusicguessr.app.core.model.TriggerMode
+import com.openmusicguessr.app.core.source.MusicSourceRegistry
+import com.openmusicguessr.app.core.source.api.MusicSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +33,7 @@ enum class ScannerFailure {
     INVALID_CODE,
     NOT_FOUND,
     OFFLINE,
+    NO_SOURCE,
     ERROR,
 }
 
@@ -41,6 +47,8 @@ sealed interface ScannerUiState {
         val rawQr: String,
         val overrideSku: String? = null,
         val overrideCardNumber: String? = null,
+        val card: ResolvedHitsterCard? = null,
+        val matchError: String? = null,
     ) : ScannerUiState
 }
 
@@ -60,6 +68,8 @@ class ScannerViewModel @Inject constructor(
     private val resolver: HitsterCardResolver,
     private val datasetRepository: HitsterDatasetRepository,
     private val userPreferencesStore: UserPreferencesStore,
+    private val sourceRegistry: MusicSourceRegistry,
+    private val matchingEngine: TrackMatchingEngine,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ScannerUiState>(ScannerUiState.Idle)
@@ -132,6 +142,27 @@ class ScannerViewModel @Inject constructor(
         _uiState.value = ScannerUiState.Idle
     }
 
+    private suspend fun activeSource(): MusicSource? {
+        val preferences = userPreferencesStore.current()
+        return sourceRegistry.get(preferences.activeSourceId)
+            ?: sourceRegistry.get("local")
+    }
+
+    fun openFailureCardInPlayer() {
+        val failure = _uiState.value as? ScannerUiState.Failure ?: return
+        val card = failure.card ?: return
+        _uiState.value = ScannerUiState.Idle
+        viewModelScope.launch {
+            eventChannel.send(
+                ScannerEvent.NavigateToPlayer(
+                    rawQr = failure.rawQr,
+                    sku = card.sku,
+                    cardNumber = card.cardNumber,
+                ),
+            )
+        }
+    }
+
     fun cycleTriggerMode() {
         viewModelScope.launch {
             val next = when (userPreferencesStore.current().triggerMode) {
@@ -155,6 +186,42 @@ class ScannerViewModel @Inject constructor(
             busy = false
             when (result) {
                 is HitsterResolveResult.Success -> {
+                    val source = activeSource()
+                    if (source == null) {
+                        _uiState.value = ScannerUiState.Failure(
+                            reason = ScannerFailure.NO_SOURCE,
+                            rawQr = raw,
+                            overrideSku = overrideSku,
+                            overrideCardNumber = overrideCardNumber,
+                            card = result.card,
+                        )
+                        eventChannel.send(ScannerEvent.ScanFailed)
+                        return@launch
+                    }
+                    if (source.status.value.availability == com.openmusicguessr.app.core.model.SourceAvailability.NOT_CONFIGURED) {
+                        _uiState.value = ScannerUiState.Failure(
+                            reason = ScannerFailure.NO_SOURCE,
+                            rawQr = raw,
+                            overrideSku = overrideSku,
+                            overrideCardNumber = overrideCardNumber,
+                            card = result.card,
+                        )
+                        eventChannel.send(ScannerEvent.ScanFailed)
+                        return@launch
+                    }
+                    val match = matchingEngine.findBestMatch(result.card, source)
+                    if (match.quality == MatchQuality.MISSING) {
+                        _uiState.value = ScannerUiState.Failure(
+                            reason = ScannerFailure.NOT_FOUND,
+                            rawQr = raw,
+                            overrideSku = overrideSku,
+                            overrideCardNumber = overrideCardNumber,
+                            card = result.card,
+                            matchError = match.error,
+                        )
+                        eventChannel.send(ScannerEvent.ScanFailed)
+                        return@launch
+                    }
                     _uiState.value = ScannerUiState.Idle
                     eventChannel.send(ScannerEvent.ScanSucceeded)
                     eventChannel.send(
