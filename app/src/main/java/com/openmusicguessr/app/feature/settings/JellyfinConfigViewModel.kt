@@ -29,6 +29,7 @@ data class JellyfinUiState(
     val scopes: List<SourceScopeFilter> = emptyList(),
     val scopeId: String? = null,
     val scopeName: String? = null,
+    val searchWholeServerFallback: Boolean = false,
     val deviceId: String = "",
     val signedIn: Boolean = false,
     val busy: Boolean = false,
@@ -71,6 +72,7 @@ class JellyfinConfigViewModel @Inject constructor(
                     quality = config.quality,
                     scopeId = config.scopeId,
                     scopeName = config.scopeName,
+                    searchWholeServerFallback = config.searchWholeServerFallback,
                     deviceId = config.deviceId,
                     signedIn = signedIn,
                 )
@@ -91,6 +93,10 @@ class JellyfinConfigViewModel @Inject constructor(
 
     fun onScopeSelected(scope: SourceScopeFilter?) = _uiState.update {
         it.copy(scopeId = scope?.id, scopeName = scope?.name)
+    }
+
+    fun setSearchWholeServerFallback(enabled: Boolean) = _uiState.update {
+        it.copy(searchWholeServerFallback = enabled)
     }
 
     fun clearMessages() = _uiState.update {
@@ -219,6 +225,7 @@ class JellyfinConfigViewModel @Inject constructor(
                 authMode = state.authMode,
                 quality = state.quality,
                 deviceId = state.deviceId.ifBlank { UUID.randomUUID().toString() },
+                searchWholeServerFallback = state.searchWholeServerFallback,
             ),
         )
     }

@@ -32,6 +32,7 @@ data class NavidromeUiState(
     val playlistId: String? = null,
     val playlistName: String? = null,
     val format: NavidromeFormat = NavidromeFormat.RAW,
+    val searchWholeServerFallback: Boolean = false,
     val signedIn: Boolean = false,
     val busy: Boolean = false,
     val statusMessage: String? = null,
@@ -39,7 +40,11 @@ data class NavidromeUiState(
     val errorDetail: String? = null,
     val saved: Boolean = false,
     val playlistLoadFailed: Boolean = false,
-)
+) {
+    override fun toString(): String =
+        "NavidromeUiState(serverUrl=$serverUrl, username=$username, password=[redacted], " +
+            "signedIn=$signedIn, busy=$busy, error=$error)"
+}
 
 @HiltViewModel
 class NavidromeConfigViewModel @Inject constructor(
@@ -61,6 +66,7 @@ class NavidromeConfigViewModel @Inject constructor(
                     playlistId = config.playlistId,
                     playlistName = config.playlistName,
                     format = config.format,
+                    searchWholeServerFallback = config.searchWholeServerFallback,
                     signedIn = config.isConfigured && !password.isNullOrBlank(),
                 )
             }
@@ -77,6 +83,10 @@ class NavidromeConfigViewModel @Inject constructor(
     fun onFormatChange(value: NavidromeFormat) = _uiState.update { it.copy(format = value) }
     fun onPlaylistSelected(scope: SourceScopeFilter?) = _uiState.update {
         it.copy(playlistId = scope?.id, playlistName = scope?.name)
+    }
+
+    fun setSearchWholeServerFallback(enabled: Boolean) = _uiState.update {
+        it.copy(searchWholeServerFallback = enabled)
     }
 
     fun saveOrAuthenticate() {
@@ -143,6 +153,7 @@ class NavidromeConfigViewModel @Inject constructor(
                 playlistId = state.playlistId,
                 playlistName = state.playlistName,
                 format = state.format,
+                searchWholeServerFallback = state.searchWholeServerFallback,
             ),
         )
     }

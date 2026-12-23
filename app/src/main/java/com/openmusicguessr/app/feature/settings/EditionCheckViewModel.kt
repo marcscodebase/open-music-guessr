@@ -33,6 +33,7 @@ data class EditionCheckRow(
     val quality: MatchQuality = MatchQuality.MISSING,
     val score: Double = 0.0,
     val matchedLabel: String? = null,
+    val matchedTrackId: String? = null,
     val sourceNameRes: Int = 0,
 )
 
@@ -89,12 +90,14 @@ class EditionCheckViewModel @Inject constructor(
     }
 
     fun selectEdition(sku: String) {
+        checkJob?.cancel()
         _uiState.update {
             it.copy(
                 selectedSku = sku,
                 rows = emptyList(),
                 progress = 0,
                 total = 0,
+                isChecking = false,
                 error = null,
             )
         }
@@ -147,6 +150,7 @@ class EditionCheckViewModel @Inject constructor(
                     quality = match.quality,
                     score = match.score,
                     matchedLabel = match.matchedTrack?.let { "${it.title} · ${it.artist}" },
+                    matchedTrackId = match.matchedTrack?.trackId,
                     sourceNameRes = source.displayNameRes,
                 )
                 _uiState.update { it.copy(rows = rows.toList(), progress = index + 1) }
@@ -247,6 +251,7 @@ class EditionCheckViewModel @Inject constructor(
                                 quality = MatchQuality.MANUAL_OVERRIDE,
                                 score = 1.0,
                                 matchedLabel = "${track.title} · ${track.artist}",
+                                matchedTrackId = track.trackId,
                             )
                         } else {
                             row
@@ -262,10 +267,10 @@ class EditionCheckViewModel @Inject constructor(
         _uiState.update { it.copy(candidateCard = null, candidates = emptyList()) }
     }
 
-    fun exportMissingCsv(): String {
+    fun exportMissingCsv(header: String): String {
         val missing = _uiState.value.rows.filter { it.quality == MatchQuality.MISSING }
         return buildString {
-            appendLine("Card;Title;Artist;Year")
+            appendLine(header)
             missing.forEach { row ->
                 append(row.card.cardNumber).append(';')
                 append(row.card.title.replace(';', ',')).append(';')

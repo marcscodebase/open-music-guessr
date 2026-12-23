@@ -2,6 +2,7 @@ package com.openmusicguessr.app.core.source.navidrome
 
 import com.openmusicguessr.app.R
 import com.openmusicguessr.app.core.common.AppDispatcher
+import com.openmusicguessr.app.core.common.ApplicationScope
 import com.openmusicguessr.app.core.common.Dispatcher
 import com.openmusicguessr.app.core.datastore.SourceConfigStore
 import com.openmusicguessr.app.core.model.NavidromeConfig
@@ -19,11 +20,14 @@ import com.openmusicguessr.app.core.source.api.SourceTrack
 import com.openmusicguessr.app.core.source.api.TrackSearchQuery
 import com.openmusicguessr.app.di.MediaServerClient
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -44,6 +48,7 @@ class NavidromeMusicSource @Inject constructor(
     @param:MediaServerClient private val client: OkHttpClient,
     private val json: Json,
     private val sourceConfigStore: SourceConfigStore,
+    @param:ApplicationScope appScope: CoroutineScope,
     @param:Dispatcher(AppDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
 ) : MusicSource {
 
@@ -63,6 +68,17 @@ class NavidromeMusicSource @Inject constructor(
 
     private val playlistMutex = Mutex()
     private val playlistCache = mutableMapOf<String, List<SourceTrack>>()
+
+    init {
+        appScope.launch {
+            sourceConfigStore.navidromeConfig
+                .map { it.playlistId }
+                .distinctUntilChanged()
+                .collect {
+                    playlistMutex.withLock { playlistCache.clear() }
+                }
+        }
+    }
 
     suspend fun signInWithPassword(
         serverUrl: String,
@@ -114,24 +130,14 @@ class NavidromeMusicSource @Inject constructor(
                 val playlistId = config.playlistId?.takeIf { it.isNotBlank() }
                 if (playlistId != null) {
                     val entries = playlistEntries(config, password, playlistId)
-                    filterLocally(entries, query)
+                    val filtered = filterLocally(entries, query)
+                    if (filtered.isNotEmpty() || !config.searchWholeServerFallback) {
+                        filtered
+                    } else {
+                        searchServer(config, password, query)
+                    }
                 } else {
-                    val credentials = SubsonicAuth.create(config.username, password)
-                    val url = buildUrl(
-                        config = config,
-                        endpoint = "rest/search3.view",
-                        credentials = credentials,
-                        extra = mapOf(
-                            "query" to "${query.artist} ${query.title}".trim(),
-                            "songCount" to query.limit.toString(),
-                            "artistCount" to "0",
-                            "albumCount" to "0",
-                        ),
-                    )
-                    val root = subsonicRoot(execute(url))
-                    val songs = (root["searchResult3"] as? JsonObject)
-                        ?.get("song") as? JsonArray
-                    songs.orEmpty().mapNotNull { it.toTrackOrNull() }
+                    searchServer(config, password, query)
                 }
             }
         }
@@ -222,6 +228,28 @@ class NavidromeMusicSource @Inject constructor(
         val tracks = entries.orEmpty().mapNotNull { it.toTrackOrNull() }
         playlistCache[playlistId] = tracks
         tracks
+    }
+
+    private suspend fun searchServer(
+        config: NavidromeConfig,
+        password: String,
+        query: TrackSearchQuery,
+    ): List<SourceTrack> {
+        val credentials = SubsonicAuth.create(config.username, password)
+        val url = buildUrl(
+            config = config,
+            endpoint = "rest/search3.view",
+            credentials = credentials,
+            extra = mapOf(
+                "query" to "${query.artist} ${query.title}".trim(),
+                "songCount" to query.limit.toString(),
+                "artistCount" to "0",
+                "albumCount" to "0",
+            ),
+        )
+        val root = subsonicRoot(execute(url))
+        val songs = (root["searchResult3"] as? JsonObject)?.get("song") as? JsonArray
+        return songs.orEmpty().mapNotNull { it.toTrackOrNull() }
     }
 
     private fun filterLocally(entries: List<SourceTrack>, query: TrackSearchQuery): List<SourceTrack> {

@@ -184,6 +184,27 @@ fun JellyfinConfigScreen(
                 }
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.search_whole_server_fallback),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.search_whole_server_fallback_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                androidx.compose.material3.Switch(
+                    checked = state.searchWholeServerFallback,
+                    onCheckedChange = viewModel::setSearchWholeServerFallback,
+                )
+            }
+
             if (state.scopeLoadFailed) {
                 Text(
                     text = stringResource(R.string.jellyfin_scope_load_failed),

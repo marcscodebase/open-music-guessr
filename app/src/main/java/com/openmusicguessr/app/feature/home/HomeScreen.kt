@@ -114,15 +114,17 @@ fun HomeScreen(
                         )
                     },
                 )
-                AssistChip(
-                    onClick = onWireGuard,
-                    label = {
-                        Text(
-                            text = vpnPillText(state),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    },
-                )
+                if (state.wireGuardConfigured) {
+                    AssistChip(
+                        onClick = onWireGuard,
+                        label = {
+                            Text(
+                                text = vpnPillText(state),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        },
+                    )
+                }
                 Spacer(modifier = Modifier.weight(1f))
                 IconButton(onClick = onSettings) {
                     Icon(

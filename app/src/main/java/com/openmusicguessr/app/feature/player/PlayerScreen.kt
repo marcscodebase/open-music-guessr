@@ -71,6 +71,7 @@ fun PlayerScreen(
     openCandidates: Boolean = false,
     onBack: () -> Unit,
     onNextCard: () -> Unit,
+    onOpenSources: () -> Unit,
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -298,6 +299,12 @@ fun PlayerScreen(
             if (state.phase == PlayerPhase.ERROR) {
                 ErrorCard(
                     state = state,
+                    onRetry = viewModel::retryPlayback,
+                    onOpenSources = onOpenSources,
+                    onPickMatch = {
+                        showCandidates = true
+                        viewModel.loadCandidates()
+                    },
                     onNextCard = {
                         viewModel.nextCard()
                         onNextCard()
@@ -477,6 +484,9 @@ private fun matchLabel(quality: MatchQuality): String = stringResource(
 @Composable
 private fun ErrorCard(
     state: PlayerUiState,
+    onRetry: () -> Unit,
+    onOpenSources: () -> Unit,
+    onPickMatch: () -> Unit,
     onNextCard: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -505,6 +515,16 @@ private fun ErrorCard(
                 },
                 style = MaterialTheme.typography.bodyLarge,
             )
+            if (state.errorKind == PlayerErrorKind.PLAYBACK) {
+                Button(
+                    onClick = onRetry,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                ) {
+                    Text(stringResource(R.string.scanner_retry))
+                }
+            }
             Button(
                 onClick = onNextCard,
                 modifier = Modifier
@@ -512,6 +532,17 @@ private fun ErrorCard(
                     .height(52.dp),
             ) {
                 Text(stringResource(R.string.scanner_scan_next))
+            }
+            if (state.isRevealed) {
+                OutlinedButton(
+                    onClick = onPickMatch,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.scanner_pick_manually))
+                }
+            }
+            OutlinedButton(onClick = onOpenSources, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.scanner_source_settings))
             }
             TextButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.action_back))

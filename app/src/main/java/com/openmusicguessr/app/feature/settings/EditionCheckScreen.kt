@@ -86,6 +86,7 @@ fun EditionCheckScreen(
                 Box {
                     OutlinedButton(
                         onClick = { editionMenuOpen = true },
+                        enabled = !state.isChecking,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
@@ -193,7 +194,7 @@ fun EditionCheckScreen(
                 if (state.progress > 0) item {
                     OutlinedButton(
                         onClick = {
-                            val csv = viewModel.exportMissingCsv()
+                            val csv = viewModel.exportMissingCsv(context.getString(R.string.edition_check_export_header))
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/csv"
                                 putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.edition_check_export_subject))
@@ -285,7 +286,10 @@ fun EditionCheckScreen(
                             }
                             IconButton(onClick = { viewModel.preview(row.card) }) {
                                 Icon(
-                                    imageVector = if (state.previewTrackId != null) {
+                                    imageVector = if (
+                                        row.matchedTrackId != null &&
+                                        state.previewTrackId == row.matchedTrackId
+                                    ) {
                                         Icons.Filled.Stop
                                     } else {
                                         Icons.Filled.PlayArrow

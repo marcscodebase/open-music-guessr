@@ -95,21 +95,27 @@ class HitsterCardResolver @Inject constructor(
         }
 
         val network = networkMonitor.currentNetworkState()
-        if (!network.isConnected) {
-            return HitsterResolveResult.Failure(
-                reason = ResolveFailureReason.OFFLINE,
-                cardNumber = normalized.cardNumber,
-            )
-        }
 
         return runCatching {
+            // Consult the persisted Jumbo database first; it can answer from disk offline.
             val spotifyId = gamesetDatabaseClient.findSpotifyTrackId(
                 sku = normalized.sku,
                 cardNumber = normalized.cardNumber,
             ) ?: return@runCatching HitsterResolveResult.Failure(
-                reason = ResolveFailureReason.NOT_FOUND,
+                reason = if (network.isConnected) {
+                    ResolveFailureReason.NOT_FOUND
+                } else {
+                    ResolveFailureReason.OFFLINE
+                },
                 cardNumber = normalized.cardNumber,
             )
+
+            if (!network.isConnected) {
+                return@runCatching HitsterResolveResult.Failure(
+                    reason = ResolveFailureReason.OFFLINE,
+                    cardNumber = normalized.cardNumber,
+                )
+            }
 
             val metadata = spotifyEmbedMetadataClient.fetchTrackMetadata(spotifyId).getOrNull()
                 ?: return@runCatching HitsterResolveResult.Failure(

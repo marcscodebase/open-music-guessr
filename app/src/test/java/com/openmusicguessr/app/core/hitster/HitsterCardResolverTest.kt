@@ -112,9 +112,11 @@ class HitsterCardResolverTest {
             isConnected = false,
             isUnmetered = false,
         )
+        coEvery { gamesetDatabaseClient.findSpotifyTrackId(any(), any()) } returns null
         val result = resolver.resolve("https://hitstergame.com/de/aaaa0039/1")
         assertEquals(ResolveFailureReason.OFFLINE, (result as HitsterResolveResult.Failure).reason)
-        coVerify(exactly = 0) { gamesetDatabaseClient.findSpotifyTrackId(any(), any()) }
+        coVerify(exactly = 1) { gamesetDatabaseClient.findSpotifyTrackId(any(), any()) }
+        coVerify(exactly = 0) { spotifyClient.fetchTrackMetadata(any()) }
     }
 
     @Test

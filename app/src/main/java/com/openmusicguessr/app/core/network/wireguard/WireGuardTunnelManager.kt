@@ -201,25 +201,26 @@ class WireGuardTunnelManager @Inject constructor(
     private var errorRetryJob: Job? = null
 
     private val targetFlow = combine(
-        userPreferencesStore.preferences.map { it.activeSourceId }.distinctUntilChanged(),
+        userPreferencesStore.preferences
+            .map { it.activeSourceId to it.fallbackSourceIds }
+            .distinctUntilChanged(),
         sourceConfigStore.jellyfinConfig,
         sourceConfigStore.navidromeConfig,
-    ) { activeSourceId, jellyfin, navidrome ->
-        when (activeSourceId) {
-            "jellyfin" -> if (jellyfin.serverUrl.isNotBlank()) {
-                MediaServerProbeTarget.Jellyfin(jellyfin.serverUrl, jellyfin.serverId)
-            } else {
-                MediaServerProbeTarget.None
-            }
+    ) { activeAndFallback, jellyfin, navidrome ->
+        val ordered = (listOf(activeAndFallback.first) + activeAndFallback.second).distinct()
+        ordered.firstNotNullOfOrNull { sourceId ->
+            when (sourceId) {
+                "jellyfin" -> jellyfin.serverUrl
+                    .takeIf { it.isNotBlank() }
+                    ?.let { MediaServerProbeTarget.Jellyfin(it, jellyfin.serverId) }
 
-            "navidrome" -> if (navidrome.serverUrl.isNotBlank()) {
-                MediaServerProbeTarget.Navidrome(navidrome.serverUrl)
-            } else {
-                MediaServerProbeTarget.None
-            }
+                "navidrome" -> navidrome.serverUrl
+                    .takeIf { it.isNotBlank() }
+                    ?.let { MediaServerProbeTarget.Navidrome(it) }
 
-            else -> MediaServerProbeTarget.None
-        }
+                else -> null
+            }
+        } ?: MediaServerProbeTarget.None
     }.distinctUntilChanged()
 
     init {

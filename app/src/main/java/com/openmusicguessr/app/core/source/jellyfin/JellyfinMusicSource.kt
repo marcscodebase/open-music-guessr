@@ -49,7 +49,10 @@ data class JellyfinSession(
     val serverId: String? = null,
     val serverName: String? = null,
     val serverVersion: String? = null,
-)
+) {
+    override fun toString(): String =
+        "JellyfinSession(userId=$userId, serverId=$serverId, serverName=$serverName, accessToken=[redacted])"
+}
 
 @Serializable
 private data class JellyfinAuthResponse(
@@ -226,27 +229,38 @@ class JellyfinMusicSource @Inject constructor(
                 val searchTerm = listOf(query.artist, query.title)
                     .filter { it.isNotBlank() }
                     .joinToString(" ")
-                val url = HttpUrl.Builder()
-                    .scheme(scheme(config.serverUrl))
-                    .host(host(config.serverUrl))
-                    .port(port(config.serverUrl))
-                    .encodedPath(basePath(config.serverUrl) + "/Users/$userId/Items")
-                    .addQueryParameter("IncludeItemTypes", "Audio")
-                    .addQueryParameter("Recursive", "true")
-                    .addQueryParameter("SearchTerm", searchTerm)
-                    .addQueryParameter("Fields", "ProductionYear,AlbumArtist,Artists,RunTimeTicks")
-                    .addQueryParameter("Limit", query.limit.toString())
-                    .apply {
-                        if (!config.searchWholeServerFallback) {
-                            config.scopeId?.takeIf { it.isNotBlank() }?.let { addQueryParameter("ParentId", it) }
-                        }
+                fun itemsUrl(includeScope: Boolean): HttpUrl {
+                    val builder = HttpUrl.Builder()
+                        .scheme(scheme(config.serverUrl))
+                        .host(host(config.serverUrl))
+                        .port(port(config.serverUrl))
+                        .encodedPath(basePath(config.serverUrl) + "/Users/$userId/Items")
+                        .addQueryParameter("IncludeItemTypes", "Audio")
+                        .addQueryParameter("Recursive", "true")
+                        .addQueryParameter("SearchTerm", searchTerm)
+                        .addQueryParameter("Fields", "ProductionYear,AlbumArtist,Artists,RunTimeTicks")
+                        .addQueryParameter("Limit", query.limit.toString())
+                    if (includeScope) {
+                        config.scopeId?.takeIf { it.isNotBlank() }?.let { builder.addQueryParameter("ParentId", it) }
                     }
-                    .build()
-                val response = execute(url, token)
-                val parsed = json.decodeFromString(
+                    return builder.build()
+                }
+
+                // Always search inside the user's scope first.
+                var parsed = json.decodeFromString(
                     JellyfinItemsResponse.serializer(),
-                    response,
+                    execute(itemsUrl(includeScope = true), token),
                 )
+                if (parsed.items.isEmpty() &&
+                    config.searchWholeServerFallback &&
+                    !config.scopeId.isNullOrBlank()
+                ) {
+                    // Explicit opt-in: only when the scoped search found nothing.
+                    parsed = json.decodeFromString(
+                        JellyfinItemsResponse.serializer(),
+                        execute(itemsUrl(includeScope = false), token),
+                    )
+                }
                 parsed.items.mapNotNull { it.toTrack() }
             }
         }

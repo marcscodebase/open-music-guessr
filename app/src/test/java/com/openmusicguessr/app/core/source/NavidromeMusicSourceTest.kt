@@ -8,8 +8,11 @@ import com.openmusicguessr.app.core.source.api.ScopeKind
 import com.openmusicguessr.app.core.source.navidrome.NavidromeMusicSource
 import com.openmusicguessr.app.core.source.navidrome.SubsonicAuth
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -83,10 +86,12 @@ class NavidromeMusicSourceTest {
         configStore = mockk(relaxed = true)
         coEvery { configStore.getNavidromeConfig() } answers { config }
         coEvery { configStore.getNavidromePassword() } answers { password }
+        every { configStore.navidromeConfig } returns flowOf(NavidromeConfig())
         source = NavidromeMusicSource(
             client = OkHttpClient(),
             json = Json { ignoreUnknownKeys = true },
             sourceConfigStore = configStore,
+            appScope = CoroutineScope(Dispatchers.Unconfined),
             ioDispatcher = Dispatchers.Unconfined,
         )
     }

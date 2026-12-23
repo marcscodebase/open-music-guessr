@@ -96,6 +96,7 @@ class ScannerViewModel @Inject constructor(
         .map { it.keepScreenOn }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
+    @Volatile
     private var busy = false
 
     init {
@@ -196,9 +197,14 @@ class ScannerViewModel @Inject constructor(
     }
 
     private fun resolve(raw: String, overrideSku: String?, overrideCardNumber: String?) {
+        if (busy) return
         busy = true
-        _uiState.value = ScannerUiState.Resolving(cardNumber = overrideCardNumber)
+        val parsedCardNumber = overrideCardNumber ?: runCatching {
+            (HitsterQrParser.parse(raw) as? HitsterQrCode.HitsterCardRef)?.cardNumber
+        }.getOrNull()
+        _uiState.value = ScannerUiState.Resolving(cardNumber = parsedCardNumber)
         viewModelScope.launch {
+            try {
             val result = runCatching {
                 resolver.resolve(
                     rawQr = raw,
@@ -211,7 +217,6 @@ class ScannerViewModel @Inject constructor(
                     detail = error.message,
                 )
             }
-            busy = false
             when (result) {
                 is HitsterResolveResult.Success -> {
                     val source = firstConfiguredSource()
@@ -268,6 +273,18 @@ class ScannerViewModel @Inject constructor(
                     _uiState.value = failure
                     eventChannel.send(ScannerEvent.ScanFailed)
                 }
+            }
+            } catch (error: Throwable) {
+                _uiState.value = ScannerUiState.Failure(
+                    reason = ScannerFailure.ERROR,
+                    detail = error.message,
+                    rawQr = raw,
+                    overrideSku = overrideSku,
+                    overrideCardNumber = overrideCardNumber,
+                )
+                eventChannel.send(ScannerEvent.ScanFailed)
+            } finally {
+                busy = false
             }
         }
     }

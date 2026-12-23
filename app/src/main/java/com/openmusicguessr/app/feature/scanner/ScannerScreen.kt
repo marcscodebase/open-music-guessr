@@ -52,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +71,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.openmusicguessr.app.R
 import com.openmusicguessr.app.core.common.ErrorSanitizer
@@ -109,6 +113,20 @@ fun ScannerScreen(
     var torchEnabled by remember { mutableStateOf(false) }
     var showManualSheet by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val granted = context.checkSelfPermission(Manifest.permission.CAMERA) ==
+                    PackageManager.PERMISSION_GRANTED
+                hasPermission = granted
+                if (granted) permanentlyDenied = false
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -169,10 +187,12 @@ fun ScannerScreen(
             torchEnabled = torchEnabled,
             modifier = Modifier.fillMaxSize(),
             onDecoded = { payload ->
-                if (mode == ScannerMode.WIREGUARD_QR) {
-                    Handler(Looper.getMainLooper()).post { onWireGuardImported(payload) }
-                } else {
-                    viewModel.onQrDecoded(payload)
+                Handler(Looper.getMainLooper()).post {
+                    if (mode == ScannerMode.WIREGUARD_QR) {
+                        onWireGuardImported(payload)
+                    } else {
+                        viewModel.onQrDecoded(payload)
+                    }
                 }
             },
             onCameraError = { cameraError = it },

@@ -157,6 +157,7 @@ class PlayerViewModel @Inject constructor(
         if (started) return
         started = true
         viewModelScope.launch {
+            try {
             preferences = userPreferencesStore.current()
             _uiState.value = PlayerUiState(
                 phase = PlayerPhase.PREPARING_MEDIA,
@@ -206,6 +207,15 @@ class PlayerViewModel @Inject constructor(
                     source = selectedSource
                     match = selectedMatch
                     preparePlayback(selectedMatch.matchedTrack)
+                }
+            }
+            } catch (error: Throwable) {
+                _uiState.update {
+                    it.copy(
+                        phase = PlayerPhase.ERROR,
+                        errorKind = it.errorKind ?: PlayerErrorKind.RESOLVE,
+                        errorDetail = ErrorSanitizer.sanitize(error.message),
+                    )
                 }
             }
         }
@@ -458,6 +468,22 @@ class PlayerViewModel @Inject constructor(
             }
             preparePlayback(track)
         }
+    }
+
+    fun retryPlayback() {
+        val playback = media ?: return
+        countdownJob?.cancel()
+        _uiState.update {
+            it.copy(
+                phase = PlayerPhase.PREPARING_MEDIA,
+                errorKind = null,
+                errorDetail = null,
+                positionMs = introSkipMs,
+            )
+        }
+        audioPlayer.setClip(clipMs)
+        audioPlayer.prepare(playback.uri, playback.headers, introSkipMs)
+        startPlayback()
     }
 
     fun stop() {

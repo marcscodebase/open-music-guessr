@@ -125,6 +125,8 @@
     <string name="quality_320">MP3 320 kbps</string>
     <string name="quality_192">MP3 192 kbps</string>
     <string name="quality_128">MP3 128 kbps</string>
+    <string name="search_whole_server_fallback">Search whole server as fallback</string>
+    <string name="search_whole_server_fallback_desc">Only used when the selected scope finds nothing.</string>
     <string name="jellyfin_test">Test connection</string>
     <string name="jellyfin_sign_out">Sign out</string>
     <string name="jellyfin_saved">Jellyfin settings saved</string>
@@ -284,6 +286,7 @@
     <string name="edition_check_no_data">No editable editions available</string>
     <string name="edition_check_card">Card %1$s</string>
     <string name="edition_check_year_unknown">Year unknown</string>
+    <string name="edition_check_export_header">Card;Title;Artist;Year</string>
     <string name="edition_check_export_subject">Missing Hitster tracks</string>
 
     <!-- WireGuard -->
