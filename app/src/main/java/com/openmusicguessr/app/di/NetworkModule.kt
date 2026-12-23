@@ -7,6 +7,10 @@ import coil3.request.crossfade
 import com.openmusicguessr.app.core.network.ConnectivityManagerNetworkMonitor
 import com.openmusicguessr.app.core.network.NetworkMonitor
 import com.openmusicguessr.app.core.network.ServerUrlNormalizer
+import com.openmusicguessr.app.core.network.wireguard.WireGuardFailClosedInterceptor
+import com.openmusicguessr.app.core.network.wireguard.WireGuardProxyAuthenticator
+import com.openmusicguessr.app.core.network.wireguard.WireGuardProxySelector
+import com.openmusicguessr.app.core.network.wireguard.WireGuardTunnelManager
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -76,11 +80,18 @@ object NetworkModule {
     @Provides
     @Singleton
     @MediaServerClient
-    fun provideMediaServerClient(): OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .callTimeout(60, TimeUnit.SECONDS)
-        .build()
+    fun provideMediaServerClient(tunnelManager: WireGuardTunnelManager): OkHttpClient {
+        val client = OkHttpClient.Builder()
+            .proxySelector(WireGuardProxySelector(tunnelManager))
+            .proxyAuthenticator(WireGuardProxyAuthenticator(tunnelManager))
+            .addInterceptor(WireGuardFailClosedInterceptor(tunnelManager))
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(60, TimeUnit.SECONDS)
+            .build()
+        tunnelManager.registerConnectionEvictor { client.connectionPool.evictAll() }
+        return client
+    }
 
     @Provides
     @Singleton

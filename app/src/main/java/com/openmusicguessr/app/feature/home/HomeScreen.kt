@@ -56,6 +56,7 @@ import com.openmusicguessr.app.core.model.DurationMode
 import com.openmusicguessr.app.core.model.SourceAvailability
 import com.openmusicguessr.app.core.model.TriggerMode
 import com.openmusicguessr.app.core.model.WireGuardMode
+import com.openmusicguessr.app.core.model.WireGuardTunnelState
 import com.openmusicguessr.app.ui.components.KeepScreenOn
 import com.openmusicguessr.app.ui.components.MysteryVinyl
 
@@ -115,16 +116,7 @@ fun HomeScreen(
                     onClick = onWireGuard,
                     label = {
                         Text(
-                            text = stringResource(
-                                R.string.home_vpn_mode,
-                                stringResource(
-                                    when (state.preferences.wireGuardMode) {
-                                        WireGuardMode.OFF -> R.string.wg_mode_off
-                                        WireGuardMode.AUTO -> R.string.wg_mode_auto
-                                        WireGuardMode.ALWAYS -> R.string.wg_mode_always
-                                    },
-                                ),
-                            ),
+                            text = vpnPillText(state),
                             style = MaterialTheme.typography.labelMedium,
                         )
                     },
@@ -317,6 +309,29 @@ private fun RuleEntry(titleRes: Int, bodyRes: Int) {
             text = stringResource(bodyRes),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun vpnPillText(state: HomeUiState): String {
+    if (state.preferences.wireGuardMode == WireGuardMode.OFF) {
+        return stringResource(R.string.home_vpn_off)
+    }
+    return when (state.wireGuardStatus.state) {
+        WireGuardTunnelState.CONNECTED -> stringResource(R.string.home_vpn_active)
+        WireGuardTunnelState.DIRECT_LOCAL -> stringResource(R.string.home_vpn_direct)
+        WireGuardTunnelState.CONNECTING -> stringResource(R.string.status_loading)
+        WireGuardTunnelState.ERROR -> stringResource(R.string.home_vpn_error)
+        WireGuardTunnelState.DISCONNECTED -> stringResource(
+            R.string.home_vpn_mode,
+            stringResource(
+                if (state.preferences.wireGuardMode == WireGuardMode.ALWAYS) {
+                    R.string.wg_mode_always
+                } else {
+                    R.string.wg_mode_auto
+                },
+            ),
         )
     }
 }

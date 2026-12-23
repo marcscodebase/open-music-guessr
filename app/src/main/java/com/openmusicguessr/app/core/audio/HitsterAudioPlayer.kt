@@ -16,6 +16,7 @@ import androidx.media3.session.MediaSession
 import com.openmusicguessr.app.R
 import com.openmusicguessr.app.core.common.AppDispatcher
 import com.openmusicguessr.app.core.common.Dispatcher
+import com.openmusicguessr.app.core.network.wireguard.WireGuardTunnelManager
 import com.openmusicguessr.app.di.MediaServerClient
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,6 +25,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
@@ -41,6 +43,7 @@ import javax.inject.Singleton
 class HitsterAudioPlayer @Inject constructor(
     @param:ApplicationContext private val context: Context,
     @param:MediaServerClient private val mediaServerClient: OkHttpClient,
+    private val wireGuardTunnelManager: WireGuardTunnelManager,
     @param:Dispatcher(AppDispatcher.MAIN) mainDispatcher: CoroutineDispatcher,
 ) : PlayerEngine {
 
@@ -71,6 +74,11 @@ class HitsterAudioPlayer @Inject constructor(
     private var clipJob: Job? = null
     private var fading = false
     private var lastError: String? = null
+    private var lastUri: String? = null
+    private var lastHeaders: Map<String, String> = emptyMap()
+    private var revealedTitle: String? = null
+    private var revealedArtist: String? = null
+    private var revealedArtwork: String? = null
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -110,6 +118,11 @@ class HitsterAudioPlayer @Inject constructor(
     init {
         player.addListener(listener)
         scope.launch {
+            wireGuardTunnelManager.routingReadyGeneration.drop(1).collect {
+                recoverAfterRouteChange()
+            }
+        }
+        scope.launch {
             while (isActive) {
                 if (player.isPlaying) {
                     _snapshot.value = _snapshot.value.copy(
@@ -126,6 +139,11 @@ class HitsterAudioPlayer @Inject constructor(
 
     override fun prepare(uri: String, headers: Map<String, String>, startPositionMs: Long) {
         lastError = null
+        lastUri = uri
+        lastHeaders = headers
+        revealedTitle = null
+        revealedArtist = null
+        revealedArtwork = null
         fading = false
         player.volume = 1f
         okHttpDataSourceFactory.setDefaultRequestProperties(headers)
@@ -188,6 +206,9 @@ class HitsterAudioPlayer @Inject constructor(
     }
 
     override fun setRevealedMetadata(title: String, artist: String, artworkUrl: String?) {
+        revealedTitle = title
+        revealedArtist = artist
+        revealedArtwork = artworkUrl
         val index = player.currentMediaItemIndex
         val current = player.currentMediaItem ?: return
         if (index < 0) return
@@ -231,6 +252,24 @@ class HitsterAudioPlayer @Inject constructor(
                 delay(50L)
             }
         }
+    }
+
+    /**
+     * Rebinds an active stream after a Wi-Fi/cellular or LAN/tunnel routing change, preserving
+     * playback position and clip timing.
+     */
+    private fun recoverAfterRouteChange() {
+        val uri = lastUri ?: return
+        if (player.mediaItemCount == 0) return
+        val wasPlaying = player.isPlaying
+        val position = player.currentPosition
+        val originalClipStart = clipStartPositionMs
+        prepare(uri, lastHeaders, position)
+        clipStartPositionMs = originalClipStart
+        revealedTitle?.let { title ->
+            setRevealedMetadata(title, revealedArtist.orEmpty(), revealedArtwork)
+        }
+        if (wasPlaying) play()
     }
 
     private fun publish() {

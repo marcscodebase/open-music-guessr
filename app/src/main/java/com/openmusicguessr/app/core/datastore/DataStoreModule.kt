@@ -92,4 +92,8 @@ abstract class SecurityBindingsModule {
     @Binds
     @Singleton
     abstract fun bindSecureCredentialStore(impl: EncryptedSecureCredentialStore): SecureCredentialStore
+
+    @Binds
+    @Singleton
+    abstract fun bindWireGuardConfigStore(impl: EncryptedWireGuardConfigStore): WireGuardConfigStore
 }
