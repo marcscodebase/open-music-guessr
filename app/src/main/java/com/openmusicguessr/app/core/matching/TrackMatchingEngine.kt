@@ -36,8 +36,8 @@ class TrackMatchingEngine @Inject constructor(
         card: ResolvedHitsterCard,
         source: MusicSource,
     ): TrackMatch {
-        overrideDao.get(card.sku, card.cardNumber, source.id.value)?.let { override ->
-            val overrideTrack = source.getTrackById(override.trackId).getOrNull()
+        overrideDao.get(card.sku, card.cardNumber, source.id.value)?.let { overrideEntry ->
+            val overrideTrack = source.getTrackById(overrideEntry.trackId).getOrNull()
             if (overrideTrack != null) {
                 return TrackMatch(
                     matchedTrack = overrideTrack,
@@ -48,13 +48,49 @@ class TrackMatchingEngine @Inject constructor(
             }
         }
 
+        val search = searchCandidates(card, source)
+        val best = search.candidates.firstOrNull()
+            ?: return TrackMatch(
+                matchedTrack = null,
+                quality = MatchQuality.MISSING,
+                score = 0.0,
+                candidates = emptyList(),
+                error = search.error,
+            )
+        return TrackMatch(
+            matchedTrack = best.track,
+            quality = classify(best.score),
+            score = best.score,
+            candidates = search.candidates,
+            error = search.error,
+        )
+    }
+
+    /**
+     * Candidate listing deliberately ignores saved overrides so a wrong permanent binding can
+     * always be replaced by another track.
+     */
+    suspend fun findCandidates(
+        card: ResolvedHitsterCard,
+        source: MusicSource,
+    ): List<ScoredTrack> = searchCandidates(card, source).candidates
+
+    private data class CandidateSearchResult(
+        val candidates: List<ScoredTrack>,
+        val error: String?,
+    )
+
+    private suspend fun searchCandidates(
+        card: ResolvedHitsterCard,
+        source: MusicSource,
+    ): CandidateSearchResult {
         val candidates = LinkedHashMap<String, ScoredTrack>()
         var error: String? = null
 
         val searchTitle = TextNormalizer.normalizeTitle(card.title).ifBlank { card.title }
         val searchArtist = TextNormalizer.normalizeArtist(card.artist)
 
-        val combined = source.searchTracks(
+        source.searchTracks(
             TrackSearchQuery(
                 title = searchTitle,
                 artist = searchArtist,
@@ -62,8 +98,7 @@ class TrackMatchingEngine @Inject constructor(
                 isrc = card.isrc,
                 limit = 15,
             ),
-        )
-        combined.onSuccess { tracks ->
+        ).onSuccess { tracks ->
             tracks.forEach { track ->
                 candidates[track.trackId] = ScoredTrack(
                     track = track,
@@ -112,31 +147,11 @@ class TrackMatchingEngine @Inject constructor(
             }
         }
 
-        val sorted = candidates.values.sortedByDescending { it.score }
-        val best = sorted.firstOrNull()
-        if (best == null) {
-            return TrackMatch(
-                matchedTrack = null,
-                quality = MatchQuality.MISSING,
-                score = 0.0,
-                candidates = emptyList(),
-                error = error,
-            )
-        }
-
-        return TrackMatch(
-            matchedTrack = best.track,
-            quality = classify(best.score),
-            score = best.score,
-            candidates = sorted,
+        return CandidateSearchResult(
+            candidates = candidates.values.sortedByDescending { it.score },
             error = error,
         )
     }
-
-    suspend fun findCandidates(
-        card: ResolvedHitsterCard,
-        source: MusicSource,
-    ): List<ScoredTrack> = findBestMatch(card, source).candidates
 
     fun score(
         queryTitle: String,

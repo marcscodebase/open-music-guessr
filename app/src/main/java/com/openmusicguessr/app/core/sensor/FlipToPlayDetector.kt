@@ -34,6 +34,7 @@ class FlipToPlayDetector(
     private var faceDownSince = 0L
     private var faceUpSince = 0L
     private var faceDownTriggered = false
+    private var faceUpTriggered = false
 
     fun start() {
         val active = sensor ?: return
@@ -51,6 +52,8 @@ class FlipToPlayDetector(
         faceDownSince = 0L
         faceUpSince = 0L
         faceDownTriggered = false
+        // Keep faceUpTriggered: resuming playback while the phone still lies face-up must not
+        // immediately pause again. It resets when the device leaves the face-up orientation.
     }
 
     override fun onSensorChanged(event: SensorEvent) {
@@ -97,12 +100,13 @@ class FlipToPlayDetector(
 
         if (isFaceUp) {
             if (faceUpSince == 0L) faceUpSince = now
-            if (now - faceUpSince >= FACE_UP_SUSTAIN_MS) {
-                faceUpSince = 0L
+            if (!faceUpTriggered && now - faceUpSince >= FACE_UP_SUSTAIN_MS) {
+                faceUpTriggered = true
                 onFaceUp()
             }
         } else {
             faceUpSince = 0L
+            faceUpTriggered = false
         }
     }
 

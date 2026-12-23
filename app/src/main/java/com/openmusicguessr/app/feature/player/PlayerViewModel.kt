@@ -249,7 +249,7 @@ class PlayerViewModel @Inject constructor(
         return null
     }
 
-    private suspend fun preparePlayback(track: SourceTrack?) {
+    private suspend fun preparePlayback(track: SourceTrack?, autoStart: Boolean = false) {
         val activeSource = source ?: return
         if (track == null) {
             _uiState.update {
@@ -277,6 +277,7 @@ class PlayerViewModel @Inject constructor(
         )
         audioPlayer.setClip(clipMs)
         audioPlayer.prepare(playback.uri, playback.headers, introSkipMs)
+        reapplyRevealedMetadata()
 
         if (historyId == null) historyId = runCatching {
             playHistoryDao.insert(
@@ -294,6 +295,7 @@ class PlayerViewModel @Inject constructor(
         }.getOrNull()
 
         when {
+            autoStart -> startPlayback()
             preferences.triggerMode == TriggerMode.INSTANT -> startPlayback()
             preferences.triggerMode == TriggerMode.GYROSENSOR &&
                 !_uiState.value.sensorFallback -> {
@@ -467,8 +469,13 @@ class PlayerViewModel @Inject constructor(
                     ),
                 )
             }
-            preparePlayback(track)
+            preparePlayback(track, autoStart = _uiState.value.isRevealed)
         }
+    }
+
+    private fun reapplyRevealedMetadata() {
+        val info = _uiState.value.revealedInfo ?: return
+        audioPlayer.setRevealedMetadata(info.title, info.artist, info.artworkUrl)
     }
 
     fun retryPlayback() {
@@ -484,6 +491,7 @@ class PlayerViewModel @Inject constructor(
         }
         audioPlayer.setClip(clipMs)
         audioPlayer.prepare(playback.uri, playback.headers, introSkipMs)
+        reapplyRevealedMetadata()
         startPlayback()
     }
 

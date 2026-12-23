@@ -172,6 +172,7 @@
     <string name="local_folders">Ordnerfilter</string>
     <string name="local_all_folders">Alle Audiodateien</string>
     <string name="local_music_folder">Musikordner</string>
+    <string name="local_no_tracks">Keine Audiotitel gefunden. Prüfe Musikordner und Mindestlänge.</string>
     <string name="local_scanning">Wird eingelesen…</string>
     <string name="local_scan_done">%1$d Titel gefunden</string>
 

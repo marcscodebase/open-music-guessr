@@ -324,6 +324,23 @@ class PlayerViewModelTest {
     }
 
     @Test
+    fun `saving an override keeps reveal metadata and resumes playback`() = runTest(dispatcher) {
+        val viewModel = createViewModel()
+        viewModel.start("raw", "aaaa0039", "00001", hasMotionSensor = true)
+        advanceUntilIdle()
+        viewModel.reveal()
+        advanceUntilIdle()
+
+        val alternate = sourceTrack.copy(trackId = "alternate", title = "Alternate", artist = "Other")
+        viewModel.saveOverride(alternate)
+        advanceUntilIdle()
+
+        assertEquals(PlayerPhase.PLAYING, viewModel.uiState.value.phase)
+        assertTrue(viewModel.uiState.value.isRevealed)
+        assertEquals("Hells Bells", playerEngine.revealedTitle)
+    }
+
+    @Test
     fun `matched source track drives playback and history`() = runTest(dispatcher) {
         val viewModel = createViewModel()
         viewModel.start("raw", "aaaa0039", "00001", hasMotionSensor = true)

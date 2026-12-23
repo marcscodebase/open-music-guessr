@@ -190,6 +190,26 @@ class TrackMatchingEngineTest {
     }
 
     @Test
+    fun `findCandidates ignores a saved override so it can be replaced`() = runTest {
+        val normal = sourceTrack("Purple Rain", "Prince", 1984, id = "normal")
+        val overrideTrack = sourceTrack("Custom Upload", "Somebody", 1999, id = "override")
+        val source = FakeMusicSource(listOf(normal, overrideTrack))
+        val overrideEntity = CardTrackOverrideEntity(
+            sku = "aaaa0039",
+            cardNumber = "00003",
+            sourceId = "fake",
+            trackId = "override",
+            cachedTrackTitle = "Custom Upload",
+            cachedTrackArtist = "Somebody",
+            cachedTrackYear = 1999,
+            updatedAtEpochMs = 1L,
+        )
+        val candidates = engine(overrideEntity).findCandidates(card("Purple Rain", "Prince", 1984), source)
+        assertTrue(candidates.any { it.track.trackId == "normal" })
+        assertTrue(candidates.none { it.track.trackId == "override" })
+    }
+
+    @Test
     fun `missing track reports candidates but no match`() = runTest {
         val source = FakeMusicSource(emptyList())
         val match = engine().findBestMatch(card("Nothing", "Nobody", 2020), source)

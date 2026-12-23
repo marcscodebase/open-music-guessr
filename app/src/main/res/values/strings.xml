@@ -172,6 +172,7 @@
     <string name="local_folders">Folder filter</string>
     <string name="local_all_folders">All audio files</string>
     <string name="local_music_folder">Music folder</string>
+    <string name="local_no_tracks">No audio tracks found. Check your library folder and minimum length.</string>
     <string name="local_scanning">Scanning…</string>
     <string name="local_scan_done">Found %1$d tracks</string>
 

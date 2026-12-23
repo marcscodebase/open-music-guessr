@@ -52,6 +52,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.openmusicguessr.app.R
 import com.openmusicguessr.app.core.common.Formatters
@@ -75,6 +78,7 @@ fun PlayerScreen(
     viewModel: PlayerViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val haptic = LocalHapticFeedback.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -95,11 +99,38 @@ fun PlayerScreen(
         )
     }
 
-    DisposableEffect(state.phase, state.pauseOnFlipUp) {
+    DisposableEffect(lifecycleOwner, state.phase, state.pauseOnFlipUp) {
         val shouldListen = state.phase == PlayerPhase.WAITING_FOR_FLIP ||
             (state.phase == PlayerPhase.PLAYING && state.pauseOnFlipUp)
-        if (shouldListen) flipDetector.start() else flipDetector.stop()
-        onDispose { flipDetector.stop() }
+        if (!shouldListen) {
+            flipDetector.stop()
+            return@DisposableEffect onDispose { flipDetector.stop() }
+        }
+        var started = false
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> {
+                    flipDetector.start()
+                    started = true
+                }
+
+                Lifecycle.Event.ON_STOP -> {
+                    flipDetector.stop()
+                    started = false
+                }
+
+                else -> Unit
+            }
+        }
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            flipDetector.start()
+            started = true
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            if (started) flipDetector.stop()
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
     LaunchedEffect(state.countdownValue) {

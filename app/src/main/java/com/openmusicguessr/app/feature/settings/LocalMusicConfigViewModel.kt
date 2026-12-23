@@ -65,6 +65,16 @@ class LocalMusicConfigViewModel @Inject constructor(
         return context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
     }
 
+    fun refreshPermission() {
+        if (hasAudioPermission()) {
+            if (_uiState.value.error == LocalMusicError.PERMISSION || _uiState.value.trackCount == 0) {
+                scan()
+            }
+        } else {
+            _uiState.update { it.copy(error = LocalMusicError.PERMISSION) }
+        }
+    }
+
     fun onPermissionResult(granted: Boolean) {
         if (granted) {
             scan()

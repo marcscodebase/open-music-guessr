@@ -39,7 +39,11 @@ data class JellyfinUiState(
     val errorDetail: String? = null,
     val saved: Boolean = false,
     val scopeLoadFailed: Boolean = false,
-)
+) {
+    override fun toString(): String =
+        "JellyfinUiState(serverUrl=$serverUrl, username=$username, password=[redacted], " +
+            "apiKey=[redacted], authMode=$authMode, signedIn=$signedIn, busy=$busy, error=$error)"
+}
 
 enum class JellyfinConfigError {
     INVALID_URL,
@@ -149,7 +153,6 @@ class JellyfinConfigViewModel @Inject constructor(
                                 serverName = session.serverName,
                             )
                             userPreferencesStore.setActiveSourceId("jellyfin")
-                            userPreferencesStore.setActiveSourceId("jellyfin")
                             _uiState.update { it.copy(signedIn = true, saved = true, busy = false) }
                             loadScopes()
                             testConnection()
@@ -184,7 +187,6 @@ class JellyfinConfigViewModel @Inject constructor(
                                 serverId = session.serverId,
                                 serverName = session.serverName,
                             )
-                            userPreferencesStore.setActiveSourceId("jellyfin")
                             userPreferencesStore.setActiveSourceId("jellyfin")
                             _uiState.update { it.copy(signedIn = true, saved = true, busy = false) }
                             loadScopes()

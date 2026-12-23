@@ -150,14 +150,14 @@ class ScannerViewModel @Inject constructor(
         _uiState.value = ScannerUiState.Idle
     }
 
-    private suspend fun firstConfiguredSource(): MusicSource? {
+    private suspend fun configuredSources(): List<MusicSource> {
         val preferences = userPreferencesStore.current()
         val candidates = buildList {
             sourceRegistry.get(preferences.activeSourceId)?.let(::add)
             preferences.fallbackSourceIds.forEach { id -> sourceRegistry.get(id)?.let(::add) }
             sourceRegistry.all().forEach(::add)
         }.distinctBy { it.id }
-        return candidates.firstOrNull { source ->
+        return candidates.filter { source ->
             runCatching { source.isConfigured.first() }.getOrDefault(false)
         }
     }
@@ -220,8 +220,8 @@ class ScannerViewModel @Inject constructor(
             }
             when (result) {
                 is HitsterResolveResult.Success -> {
-                    val source = firstConfiguredSource()
-                    if (source == null) {
+                    val configuredSources = configuredSources()
+                    if (configuredSources.isEmpty()) {
                         _uiState.value = ScannerUiState.Failure(
                             reason = ScannerFailure.NO_SOURCE,
                             rawQr = raw,
@@ -232,15 +232,33 @@ class ScannerViewModel @Inject constructor(
                         eventChannel.send(ScannerEvent.ScanFailed)
                         return@launch
                     }
-                    val match = matchingEngine.findBestMatch(result.card, source)
-                    if (match.quality == MatchQuality.MISSING) {
+                    var matched = false
+                    var lastMatchError: String? = null
+                    for (source in configuredSources) {
+                        val match = runCatching {
+                            matchingEngine.findBestMatch(result.card, source)
+                        }.getOrElse { error ->
+                            com.openmusicguessr.app.core.matching.TrackMatch(
+                                matchedTrack = null,
+                                quality = MatchQuality.MISSING,
+                                score = 0.0,
+                                error = error.message,
+                            )
+                        }
+                        if (match.matchedTrack != null && match.quality != MatchQuality.MISSING) {
+                            matched = true
+                            break
+                        }
+                        lastMatchError = match.error ?: lastMatchError
+                    }
+                    if (!matched) {
                         _uiState.value = ScannerUiState.Failure(
                             reason = ScannerFailure.NOT_FOUND,
                             rawQr = raw,
                             overrideSku = overrideSku,
                             overrideCardNumber = overrideCardNumber,
                             card = result.card,
-                            matchError = match.error,
+                            matchError = lastMatchError,
                         )
                         eventChannel.send(ScannerEvent.ScanFailed)
                         return@launch
