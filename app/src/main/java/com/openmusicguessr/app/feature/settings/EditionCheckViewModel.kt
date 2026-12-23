@@ -166,7 +166,30 @@ class EditionCheckViewModel @Inject constructor(
                     spotifyTrackId = card.spotifyTrackId,
                     resolutionSource = card.resolutionSource,
                 )
-                val match = matchingEngine.findBestMatch(resolved, source)
+                val match = if (
+                    com.openmusicguessr.app.core.source.api.SourceCapability.SUPPORTS_OFFLINE_PLAYBACK
+                        in source.capabilities
+                ) {
+                    val track = runCatching {
+                        source.getTrackForCard(resolved.sku, resolved.cardNumber).getOrNull()
+                    }.getOrNull()
+                    if (track != null) {
+                        com.openmusicguessr.app.core.matching.TrackMatch(
+                            matchedTrack = track,
+                            quality = MatchQuality.OFFLINE,
+                            score = 1.0,
+                            candidates = listOf(com.openmusicguessr.app.core.matching.ScoredTrack(track, 1.0)),
+                        )
+                    } else {
+                        com.openmusicguessr.app.core.matching.TrackMatch(
+                            matchedTrack = null,
+                            quality = MatchQuality.MISSING,
+                            score = 0.0,
+                        )
+                    }
+                } else {
+                    matchingEngine.findBestMatch(resolved, source)
+                }
                 coroutineContext.ensureActive()
                 val updatedRow = EditionCheckRow(
                     card = card,

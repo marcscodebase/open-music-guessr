@@ -2,6 +2,7 @@ package com.openmusicguessr.app.core.source
 
 import com.openmusicguessr.app.core.datastore.SourceConfigStore
 import com.openmusicguessr.app.core.model.JellyfinConfig
+import com.openmusicguessr.app.core.model.OfflineDownloadQuality
 import com.openmusicguessr.app.core.model.SourceAvailability
 import com.openmusicguessr.app.core.model.StreamingQuality
 import com.openmusicguessr.app.core.source.api.ConnectionTestResult
@@ -84,7 +85,8 @@ class JellyfinMusicSourceTest {
                     path == "/Users/user1/Items" -> MockResponse().setBody(itemsJson)
                     path.startsWith("/Users/user1/Items/") -> MockResponse().setBody(
                         """{"Id":"item1","Name":"Hells Bells","Artists":["AC/DC"],
-                            "Album":"Back in Black","ProductionYear":1980,"RunTimeTicks":3120000000}""",
+                            "Album":"Back in Black","ProductionYear":1980,"RunTimeTicks":3120000000,
+                            "Container":"flac"}""",
                     )
 
                     path.startsWith("/Audio/") -> MockResponse().setBody("audio-bytes")
@@ -255,6 +257,42 @@ class JellyfinMusicSourceTest {
         assertTrue(media.uri.contains("/Audio/item1/universal"))
         assertTrue(media.uri.contains("MaxStreamingBitrate=192000"))
         assertTrue(media.uri.contains("TranscodingContainer=mp3"))
+    }
+
+    @Test
+    fun `download media keeps the original file when quality is original`() = runTest {
+        val media = source.resolveDownloadMedia("item1", OfflineDownloadQuality.ORIGINAL, null)
+            .getOrThrow()
+        assertTrue(media.uri.contains("/Audio/item1/stream"))
+        assertTrue(media.uri.contains("static=true"))
+        assertFalse(media.uri.contains("token-abc"))
+        assertNull(media.mimeTypeHint)
+        assertEquals("flac", media.fileExtensionHint)
+        assertEquals("token-abc", media.headers["X-Emby-Token"])
+        assertFalse(media.toString().contains("token-abc"))
+    }
+
+    @Test
+    fun `download media transcodes to mp3 with the selected bitrate`() = runTest {
+        val media = source.resolveDownloadMedia("item1", OfflineDownloadQuality.MP3_320, null)
+            .getOrThrow()
+        assertTrue(media.uri.contains("/Audio/item1/universal"))
+        assertTrue(media.uri.contains("MaxStreamingBitrate=320000"))
+        assertTrue(media.uri.contains("AudioCodec=mp3"))
+        assertEquals("audio/mpeg", media.mimeTypeHint)
+        assertEquals("mp3", media.fileExtensionHint)
+        assertFalse(media.uri.contains("token-abc"))
+    }
+
+    @Test
+    fun `download media uses the search container hint without another request`() = runTest {
+        val media = source.resolveDownloadMedia(
+            "item1",
+            OfflineDownloadQuality.ORIGINAL,
+            formatHint = "flac",
+        ).getOrThrow()
+        assertEquals("flac", media.fileExtensionHint)
+        assertEquals(0, server.requestCount)
     }
 
     @Test

@@ -45,6 +45,7 @@ import com.openmusicguessr.app.feature.settings.JellyfinConfigScreen
 import com.openmusicguessr.app.feature.settings.LocalMusicConfigScreen
 import com.openmusicguessr.app.feature.settings.MusicSourcesScreen
 import com.openmusicguessr.app.feature.settings.NavidromeConfigScreen
+import com.openmusicguessr.app.feature.settings.OfflineDownloadsScreen
 import com.openmusicguessr.app.feature.settings.SettingsScreen
 import com.openmusicguessr.app.feature.settings.WireGuardScreen
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -167,6 +168,7 @@ fun AppNavGraph(
             SettingsScreen(
                 onBack = { navController.popBackStack() },
                 onMusicSources = { navController.navigate(MusicSourcesRoute) },
+                onOfflineDownloads = { navController.navigate(OfflineDownloadsRoute) },
                 onEditionCheck = { navController.navigate(EditionCheckRoute) },
                 onWireGuard = { navController.navigate(WireGuardRoute) },
                 onDatabase = { navController.navigate(DatabaseSettingsRoute) },
@@ -194,6 +196,13 @@ fun AppNavGraph(
 
         composable<LocalMusicConfigRoute> {
             LocalMusicConfigScreen(onBack = { navController.popBackStack() })
+        }
+
+        composable<OfflineDownloadsRoute> {
+            OfflineDownloadsScreen(
+                onBack = { navController.popBackStack() },
+                onConfigureJellyfin = { navController.navigate(JellyfinConfigRoute) },
+            )
         }
 
         composable<EditionCheckRoute> {

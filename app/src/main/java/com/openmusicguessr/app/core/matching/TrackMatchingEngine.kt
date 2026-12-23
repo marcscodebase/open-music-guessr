@@ -66,6 +66,10 @@ class TrackMatchingEngine @Inject constructor(
         )
     }
 
+    /** True when the user bound a specific track to this card for the given source. */
+    suspend fun hasOverride(sku: String, cardNumber: String, sourceId: String): Boolean =
+        overrideDao.get(sku, cardNumber, sourceId) != null
+
     /**
      * Candidate listing deliberately ignores saved overrides so a wrong permanent binding can
      * always be replaced by another track.

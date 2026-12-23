@@ -6,12 +6,14 @@ import com.openmusicguessr.app.core.common.AppDispatcher
 import com.openmusicguessr.app.core.common.Dispatcher
 import com.openmusicguessr.app.core.datastore.SourceConfigStore
 import com.openmusicguessr.app.core.model.JellyfinConfig
+import com.openmusicguessr.app.core.model.OfflineDownloadQuality
 import com.openmusicguessr.app.core.model.SourceAvailability
 import com.openmusicguessr.app.core.model.SourceStatus
 import com.openmusicguessr.app.core.model.StreamingQuality
 import com.openmusicguessr.app.core.network.ServerUrlNormalizer
 import com.openmusicguessr.app.core.source.api.ConnectionTestResult
-import com.openmusicguessr.app.core.source.api.MusicSource
+import com.openmusicguessr.app.core.source.api.DownloadableMedia
+import com.openmusicguessr.app.core.source.api.DownloadableMusicSource
 import com.openmusicguessr.app.core.source.api.MusicSourceId
 import com.openmusicguessr.app.core.source.api.PlaybackMedia
 import com.openmusicguessr.app.core.source.api.ScopeKind
@@ -123,6 +125,7 @@ private data class JellyfinItemDto(
     @SerialName("ProductionYear") val productionYear: Int? = null,
     @SerialName("RunTimeTicks") val runTimeTicks: Long? = null,
     @SerialName("CollectionType") val collectionType: String? = null,
+    @SerialName("Container") val container: String? = null,
 )
 
 @Singleton
@@ -131,7 +134,7 @@ class JellyfinMusicSource @Inject constructor(
     private val json: Json,
     private val sourceConfigStore: SourceConfigStore,
     @param:Dispatcher(AppDispatcher.IO) private val ioDispatcher: CoroutineDispatcher,
-) : MusicSource {
+) : DownloadableMusicSource {
 
     override val id = MusicSourceId(ID)
     override val displayNameRes: Int = R.string.source_jellyfin
@@ -140,6 +143,7 @@ class JellyfinMusicSource @Inject constructor(
         SourceCapability.SUPPORTS_LIBRARY_FILTER,
         SourceCapability.SUPPORTS_PLAYLIST_FILTER,
         SourceCapability.SUPPORTS_TRANSCODING,
+        SourceCapability.SUPPORTS_OFFLINE_DOWNLOAD,
     )
 
     private val _status = MutableStateFlow(SourceStatus())
@@ -346,7 +350,7 @@ class JellyfinMusicSource @Inject constructor(
                         .addQueryParameter("IncludeItemTypes", "Audio")
                         .addQueryParameter("Recursive", "true")
                         .addQueryParameter("SearchTerm", searchTerm)
-                        .addQueryParameter("Fields", "ProductionYear,AlbumArtist,Artists,RunTimeTicks")
+                        .addQueryParameter("Fields", "ProductionYear,AlbumArtist,Artists,RunTimeTicks,Container")
                         .addQueryParameter("Limit", query.limit.toString())
                     if (includeScope) {
                         config.scopeId?.takeIf { it.isNotBlank() }?.let { builder.addQueryParameter("ParentId", it) }
@@ -431,6 +435,62 @@ class JellyfinMusicSource @Inject constructor(
             }
         }
 
+    /**
+     * Stream URL for writing a track to local storage. `ORIGINAL` keeps the source file (the
+     * extension is derived from the response `Content-Type`); MP3 qualities transcode server-side
+     * so the saved file has a predictable, small size.
+     */
+    override suspend fun resolveDownloadMedia(
+        trackId: String,
+        quality: OfflineDownloadQuality,
+        formatHint: String?,
+    ): Result<DownloadableMedia> = withContext(ioDispatcher) {
+        runCatching {
+            val config = sourceConfigStore.getJellyfinConfig()
+            val userId = config.userId ?: error("Not signed in")
+            val token = tokenFor() ?: error("Not signed in")
+            val builder = HttpUrl.Builder()
+                .scheme(scheme(config.serverUrl))
+                .host(host(config.serverUrl))
+                .port(port(config.serverUrl))
+
+            if (quality.isOriginal) {
+                builder.encodedPath(basePath(config.serverUrl) + "/Audio/$trackId/stream")
+                    .addQueryParameter("static", "true")
+            } else {
+                builder.encodedPath(basePath(config.serverUrl) + "/Audio/$trackId/universal")
+                    .addQueryParameter("UserId", userId)
+                    .addQueryParameter("DeviceId", deviceOf(config.deviceId))
+                    .addQueryParameter(
+                        "MaxStreamingBitrate",
+                        quality.maxBitrateBps?.toString() ?: "128000",
+                    )
+                    .addQueryParameter("Container", "mp3")
+                    .addQueryParameter("TranscodingContainer", "mp3")
+                    .addQueryParameter("TranscodingProtocol", "http")
+                    .addQueryParameter("AudioCodec", "mp3")
+            }
+
+            DownloadableMedia(
+                uri = builder.build().toString(),
+                headers = mapOf(
+                    "Authorization" to mediaBrowserAuthorization(deviceOf(config.deviceId), token),
+                    "X-Emby-Token" to token,
+                ),
+                mimeTypeHint = if (quality.isOriginal) null else "audio/mpeg",
+                fileExtensionHint = if (quality.isOriginal) {
+                    // The item's container decides the extension even if the static stream
+                    // answers application/octet-stream. Search results already carry it, so the
+                    // extra item request is only a fallback.
+                    formatHint?.takeIf { it.isNotBlank() }
+                        ?: fetchItemContainer(config, token, trackId)
+                } else {
+                    "mp3"
+                },
+            )
+        }
+    }
+
     override suspend fun listScopeFilters(): Result<List<SourceScopeFilter>> = withContext(ioDispatcher) {
         runCatching {
             val config = sourceConfigStore.getJellyfinConfig()
@@ -483,6 +543,21 @@ class JellyfinMusicSource @Inject constructor(
     }
 
     private suspend fun tokenFor(): String? = sourceConfigStore.getJellyfinAccessToken()
+
+    private fun fetchItemContainer(
+        config: JellyfinConfig,
+        token: String,
+        trackId: String,
+    ): String? = runCatching {
+        val userId = config.userId ?: return@runCatching null
+        val url = HttpUrl.Builder()
+            .scheme(scheme(config.serverUrl))
+            .host(host(config.serverUrl))
+            .port(port(config.serverUrl))
+            .encodedPath(basePath(config.serverUrl) + "/Users/$userId/Items/$trackId")
+            .build()
+        json.decodeFromString(JellyfinItemDto.serializer(), execute(url, config, token)).container
+    }.getOrNull()
 
     private fun fetchPublicInfo(
         serverUrl: String,
@@ -600,11 +675,13 @@ class JellyfinMusicSource @Inject constructor(
             trackId = itemId,
             title = title,
             artist = artist,
+            albumArtist = albumArtist,
             album = album,
             year = productionYear,
             durationMs = runTimeTicks?.let { it / 10_000L },
             // Never embed credentials in URLs exposed through MediaSession metadata.
             artworkUrl = null,
+            formatHint = container,
         )
     }
 

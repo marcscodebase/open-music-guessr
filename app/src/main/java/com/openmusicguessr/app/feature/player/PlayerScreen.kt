@@ -748,6 +748,7 @@ private fun matchLabel(quality: MatchQuality): String = stringResource(
         MatchQuality.EXACT -> R.string.player_match_exact
         MatchQuality.FUZZY -> R.string.player_match_fuzzy
         MatchQuality.MANUAL_OVERRIDE -> R.string.player_match_manual
+        MatchQuality.OFFLINE -> R.string.player_match_offline
         MatchQuality.MISSING -> R.string.player_match_missing
     },
 )

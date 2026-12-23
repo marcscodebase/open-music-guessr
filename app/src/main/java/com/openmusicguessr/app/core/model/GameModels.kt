@@ -34,6 +34,7 @@ enum class MatchQuality {
     EXACT,
     FUZZY,
     MANUAL_OVERRIDE,
+    OFFLINE,
     MISSING,
 }
 
@@ -71,6 +72,7 @@ data class UserPreferences(
     val bundledDatasetVersion: Int = 0,
     val wireGuardMode: WireGuardMode = WireGuardMode.OFF,
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    val offlineDownloadQuality: OfflineDownloadQuality = OfflineDownloadQuality.ORIGINAL,
 )
 
 enum class AppLanguage(val tag: String?) {

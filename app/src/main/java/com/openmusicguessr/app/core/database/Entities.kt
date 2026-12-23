@@ -58,3 +58,30 @@ data class PlayHistoryEntity(
     val playedAtEpochMs: Long,
     val revealed: Boolean = false,
 )
+
+/**
+ * One row per Hitster card that has been saved to the device. The audio file itself lives in the
+ * public `/Music` folder (artist/album layout); this index maps a card to its MediaStore entry so
+ * offline playback can start without any network or fuzzy matching.
+ */
+@Entity(
+    tableName = "offline_downloads",
+    primaryKeys = ["sku", "cardNumber"],
+    indices = [Index("sku")],
+)
+data class OfflineDownloadEntity(
+    val sku: String,
+    val cardNumber: String,
+    val sourceId: String,
+    val trackId: String,
+    val title: String,
+    val artist: String,
+    val album: String? = null,
+    val year: Int? = null,
+    val quality: String,
+    val contentUri: String,
+    val relativePath: String,
+    val displayName: String,
+    val sizeBytes: Long,
+    val downloadedAtEpochMs: Long,
+)

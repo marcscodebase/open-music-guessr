@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.openmusicguessr.app.core.database.AppDatabase
 import com.openmusicguessr.app.core.database.CardTrackOverrideDao
 import com.openmusicguessr.app.core.database.GamesetDao
+import com.openmusicguessr.app.core.database.OfflineDownloadDao
 import com.openmusicguessr.app.core.database.PlayHistoryDao
 import com.openmusicguessr.app.core.database.ResolvedCardDao
 import dagger.Module
@@ -22,6 +23,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "open_music_guessr.db")
+            .addMigrations(AppDatabase.MIGRATION_1_2)
             .build()
 
     @Provides
@@ -36,4 +38,8 @@ object DatabaseModule {
 
     @Provides
     fun providePlayHistoryDao(database: AppDatabase): PlayHistoryDao = database.playHistoryDao()
+
+    @Provides
+    fun provideOfflineDownloadDao(database: AppDatabase): OfflineDownloadDao =
+        database.offlineDownloadDao()
 }

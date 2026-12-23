@@ -10,6 +10,7 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -31,7 +32,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
-import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import javax.inject.Inject
@@ -55,6 +56,17 @@ class HitsterAudioPlayer @Inject constructor(
     private val okHttpDataSourceFactory = OkHttpDataSource.Factory(mediaServerClient)
     private val dataSourceFactory = DefaultDataSource.Factory(context, okHttpDataSourceFactory)
 
+    /**
+     * ExoPlayer merges container tags (album, year, embedded art) into its metadata. Downloaded
+     * files are fully tagged, so the session must never fall back to those values before reveal.
+     */
+    private val defaultHiddenMetadata: MediaMetadata = MediaMetadata.Builder()
+        .setTitle(context.getString(R.string.session_hidden_title))
+        .setArtist(context.getString(R.string.session_hidden_artist))
+        .build()
+
+    private val metadataOverlay = MetadataOverlay(defaultHiddenMetadata)
+
     private val player: ExoPlayer = ExoPlayer.Builder(context)
         .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
         .setAudioAttributes(
@@ -68,10 +80,7 @@ class HitsterAudioPlayer @Inject constructor(
         .setLooper(Looper.getMainLooper())
         .build()
 
-    @Volatile
-    private var revealedMetadata: MediaMetadata? = null
-
-    private val sessionListeners = CopyOnWriteArrayList<Player.Listener>()
+    private val wrappedListeners = ConcurrentHashMap<Player.Listener, Player.Listener>()
 
     /**
      * MediaSession-facing view of the player. The underlying ExoPlayer item stays anonymized
@@ -80,23 +89,31 @@ class HitsterAudioPlayer @Inject constructor(
      */
     private val sessionPlayer = object : ForwardingPlayer(player) {
         override fun addListener(listener: Player.Listener) {
-            sessionListeners += listener
-            super.addListener(listener)
+            // MediaSession forwards push events with the original payload, so the listener must
+            // be wrapped; overriding only the getters is not enough.
+            if (wrappedListeners.containsKey(listener)) return
+            val sanitizing = SanitizingPlayerListener(listener, metadataOverlay)
+            wrappedListeners[listener] = sanitizing
+            super.addListener(sanitizing)
         }
 
         override fun removeListener(listener: Player.Listener) {
-            sessionListeners -= listener
-            super.removeListener(listener)
+            val sanitizing = wrappedListeners.remove(listener) ?: return
+            super.removeListener(sanitizing)
         }
 
-        override fun getMediaMetadata(): MediaMetadata =
-            revealedMetadata ?: super.getMediaMetadata()
+        override fun getMediaMetadata(): MediaMetadata = metadataOverlay.current()
+
+        override fun getCurrentTracks(): Tracks =
+            sanitizeSessionTracks(super.getCurrentTracks(), metadataOverlay.isRevealed())
 
         override fun getCurrentMediaItem(): MediaItem? {
             val current = super.getCurrentMediaItem() ?: return null
-            val metadata = revealedMetadata ?: return current
-            return current.buildUpon().setMediaMetadata(metadata).build()
+            return sanitizeSessionMediaItem(current, metadataOverlay.current())
         }
+
+        override fun getMediaItemAt(index: Int): MediaItem =
+            sanitizeSessionMediaItem(super.getMediaItemAt(index), metadataOverlay.current())
     }
 
     private val mediaSession: MediaSession = MediaSession.Builder(context, sessionPlayer).build()
@@ -178,7 +195,7 @@ class HitsterAudioPlayer @Inject constructor(
         revealedTitle = null
         revealedArtist = null
         revealedArtwork = null
-        revealedMetadata = null
+        metadataOverlay.setRevealed(null)
         player.volume = 1f
         // ExoPlayer keeps playWhenReady across stop()/setMediaItem(). Always arm a new item in a
         // paused state so trigger modes (e.g. flip-to-play) decide when playback actually starts.
@@ -188,7 +205,9 @@ class HitsterAudioPlayer @Inject constructor(
             .setTitle(context.getString(R.string.session_hidden_title))
             .setArtist(context.getString(R.string.session_hidden_artist))
             .build()
+        metadataOverlay.setHidden(metadata)
         val item = MediaItem.Builder()
+            .setMediaId("omg_hidden")
             .setUri(uri)
             .setMediaMetadata(metadata)
             .build()
@@ -222,7 +241,8 @@ class HitsterAudioPlayer @Inject constructor(
         player.stop()
         player.clearMediaItems()
         okHttpDataSourceFactory.setDefaultRequestProperties(emptyMap())
-        revealedMetadata = null
+        metadataOverlay.setHidden(defaultHiddenMetadata)
+        metadataOverlay.setRevealed(null)
         revealedTitle = null
         revealedArtist = null
         revealedArtwork = null
@@ -254,10 +274,10 @@ class HitsterAudioPlayer @Inject constructor(
             .setArtist(artist)
             .setArtworkUri(artworkUrl?.toUri())
             .build()
-        revealedMetadata = metadata
-        // Republish through the session listener without touching the prepared media item, so
-        // playback continues seamlessly while the lockscreen/AVRCP metadata updates.
-        sessionListeners.forEach { listener ->
+        metadataOverlay.setRevealed(metadata)
+        // Republish through the sanitizing listeners without touching the prepared media item, so
+        // playback continues seamlessly while the lockscreen/AVRCP/controller metadata updates.
+        wrappedListeners.values.forEach { listener ->
             runCatching { listener.onMediaMetadataChanged(metadata) }
         }
     }

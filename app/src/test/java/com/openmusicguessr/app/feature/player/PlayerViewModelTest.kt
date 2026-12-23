@@ -5,6 +5,7 @@ import com.openmusicguessr.app.core.audio.PlayerEngine
 import com.openmusicguessr.app.core.audio.PreviewEngine
 import com.openmusicguessr.app.core.database.CardTrackOverrideDao
 import com.openmusicguessr.app.core.database.CardTrackOverrideEntity
+import com.openmusicguessr.app.core.database.OfflineDownloadDao
 import com.openmusicguessr.app.core.database.PlayHistoryDao
 import com.openmusicguessr.app.core.database.PlayHistoryEntity
 import com.openmusicguessr.app.core.datastore.UserPreferencesStore
@@ -60,12 +61,14 @@ class PlayerViewModelTest {
         override val snapshot = state
 
         var lastHeaders: Map<String, String> = emptyMap()
+        var lastUri: String? = null
         var revealedTitle: String? = null
         var clipDuration: Long? = null
         var stopped = false
         var playCalls = 0
 
         override fun prepare(uri: String, headers: Map<String, String>, startPositionMs: Long) {
+            lastUri = uri
             lastHeaders = headers
             state.value = AudioSnapshot(positionMs = startPositionMs, isPrepared = true, durationMs = 200_000)
         }
@@ -130,12 +133,115 @@ class PlayerViewModelTest {
             Result.success(PlaybackMedia("file:///$trackId", isLocal = true))
     }
 
-    private class FakeOverrideDao : CardTrackOverrideDao {
-        override suspend fun upsert(entry: CardTrackOverrideEntity) = Unit
-        override suspend fun get(sku: String, cardNumber: String, sourceId: String): CardTrackOverrideEntity? = null
-        override suspend fun getForCard(sku: String, cardNumber: String) = emptyList<CardTrackOverrideEntity>()
-        override suspend fun getBySku(sku: String) = emptyList<CardTrackOverrideEntity>()
+    /**
+     * Simulates the offline library: it has no searchable catalogue, but knows the exact card
+     * binding that was saved to `/Music`.
+     */
+    private class FakeBoundSource(
+        private val track: SourceTrack,
+        private val sku: String,
+        private val cardNumber: String,
+    ) : MusicSource {
+        override val id = MusicSourceId("offline")
+        override val displayNameRes: Int = 0
+        override val capabilities: Set<SourceCapability> =
+            setOf(SourceCapability.SUPPORTS_OFFLINE_PLAYBACK)
+        override val isConfigured: Flow<Boolean> = flowOf(true)
+        override val status = MutableStateFlow(SourceStatus(SourceAvailability.ONLINE, trackCount = 1))
+
+        override suspend fun testConnection(): ConnectionTestResult =
+            ConnectionTestResult.Success("offline", 1)
+
+        override suspend fun searchTracks(query: TrackSearchQuery): Result<List<SourceTrack>> =
+            Result.success(emptyList())
+
+        override suspend fun getTrackById(trackId: String): Result<SourceTrack?> =
+            Result.success(track.takeIf { it.trackId == trackId })
+
+        override suspend fun resolvePlaybackMedia(trackId: String): Result<PlaybackMedia> =
+            Result.success(PlaybackMedia("file:///offline/$trackId", isLocal = true))
+
+        override suspend fun getTrackForCard(
+            sku: String,
+            cardNumber: String,
+        ): Result<SourceTrack?> = Result.success(
+            track.takeIf { this.sku == sku && this.cardNumber == cardNumber },
+        )
+    }
+
+    private class FailingMusicSource : MusicSource {
+        override val id = MusicSourceId("fake")
+        override val displayNameRes: Int = 0
+        override val capabilities: Set<SourceCapability> = emptySet()
+        override val isConfigured: Flow<Boolean> = flowOf(true)
+        override val status = MutableStateFlow(SourceStatus(SourceAvailability.ONLINE))
+
+        override suspend fun testConnection(): ConnectionTestResult =
+            ConnectionTestResult.Failure("offline")
+
+        override suspend fun searchTracks(query: TrackSearchQuery): Result<List<SourceTrack>> =
+            Result.failure(IllegalStateException("offline"))
+
+        override suspend fun getTrackById(trackId: String): Result<SourceTrack?> =
+            Result.failure(IllegalStateException("offline"))
+
+        override suspend fun resolvePlaybackMedia(trackId: String): Result<PlaybackMedia> =
+            Result.failure(IllegalStateException("offline"))
+    }
+
+    /** Simulates the Local source indexing our `/Music` download at an exact score. */
+    private class FakeLocalSource(
+        private val track: SourceTrack,
+        private val uri: String,
+    ) : MusicSource {
+        override val id = MusicSourceId("local")
+        override val displayNameRes: Int = 0
+        override val capabilities: Set<SourceCapability> = emptySet()
+        override val isConfigured: Flow<Boolean> = flowOf(true)
+        override val status = MutableStateFlow(
+            SourceStatus(SourceAvailability.ONLINE, trackCount = 1),
+        )
+
+        override suspend fun testConnection(): ConnectionTestResult =
+            ConnectionTestResult.Success("local", 1)
+
+        override suspend fun searchTracks(query: TrackSearchQuery): Result<List<SourceTrack>> =
+            Result.success(listOf(track))
+
+        override suspend fun getTrackById(trackId: String): Result<SourceTrack?> =
+            Result.success(track.takeIf { it.trackId == trackId })
+
+        override suspend fun resolvePlaybackMedia(trackId: String): Result<PlaybackMedia> =
+            Result.success(PlaybackMedia(uri, isLocal = true))
+    }
+
+    private class FakeOverrideDao(
+        private val existing: CardTrackOverrideEntity? = null,
+    ) : CardTrackOverrideDao {
+        private val saved = mutableListOf<CardTrackOverrideEntity>()
+
+        override suspend fun upsert(entry: CardTrackOverrideEntity) {
+            saved += entry
+        }
+
+        override suspend fun get(
+            sku: String,
+            cardNumber: String,
+            sourceId: String,
+        ): CardTrackOverrideEntity? =
+            existing?.takeIf {
+                it.sku == sku && it.cardNumber == cardNumber && it.sourceId == sourceId
+            } ?: saved.lastOrNull {
+                it.sku == sku && it.cardNumber == cardNumber && it.sourceId == sourceId
+            }
+
+        override suspend fun getForCard(sku: String, cardNumber: String) =
+            listOfNotNull(existing) + saved
+
+        override suspend fun getBySku(sku: String) = listOfNotNull(existing) + saved
+
         override suspend fun delete(sku: String, cardNumber: String, sourceId: String) = Unit
+
         override fun observeCount(): Flow<Int> = flowOf(0)
     }
 
@@ -193,20 +299,24 @@ class PlayerViewModelTest {
     private fun createViewModel(
         tracks: List<SourceTrack> = listOf(sourceTrack),
         preferences: UserPreferences? = null,
+        registry: MusicSourceRegistry? = null,
+        matchingEngine: TrackMatchingEngine? = null,
+        offlineDownloadDao: OfflineDownloadDao = mockk(relaxed = true),
     ): PlayerViewModel {
         if (preferences != null) {
             coEvery { preferencesStore.current() } returns preferences.copy(activeSourceId = "fake")
         }
-        val registry = MusicSourceRegistry(setOf(FakeMusicSource(tracks)))
+        val sourceRegistry = registry ?: MusicSourceRegistry(setOf(FakeMusicSource(tracks)))
         return PlayerViewModel(
             resolver = resolver,
             datasetRepository = datasetRepository,
-            sourceRegistry = registry,
-            matchingEngine = TrackMatchingEngine(FakeOverrideDao()),
+            sourceRegistry = sourceRegistry,
+            matchingEngine = matchingEngine ?: TrackMatchingEngine(FakeOverrideDao()),
             audioPlayer = playerEngine,
             previewPlayer = previewEngine,
             userPreferencesStore = preferencesStore,
             playHistoryDao = historyDao,
+            offlineDownloadDao = offlineDownloadDao,
         )
     }
 
@@ -357,4 +467,160 @@ class PlayerViewModelTest {
         advanceUntilIdle()
         assertEquals(MatchQuality.EXACT, viewModel.uiState.value.revealedInfo?.matchQuality)
     }
+
+    @Test
+    fun `exact offline binding wins even when the active source could match`() = runTest(dispatcher) {
+        val offlineTrack = sourceTrack.copy(
+            sourceId = MusicSourceId("offline"),
+            trackId = "aaaa0039:00001",
+        )
+        val offlineSource = FakeBoundSource(offlineTrack, "aaaa0039", "00001")
+        val registry = MusicSourceRegistry(
+            setOf(FakeMusicSource(listOf(sourceTrack)), offlineSource),
+        )
+        val viewModel = createViewModel(registry = registry)
+
+        viewModel.start("raw", "aaaa0039", "00001", hasMotionSensor = true)
+        advanceUntilIdle()
+
+        assertEquals(PlayerPhase.PLAYING, viewModel.uiState.value.phase)
+        assertEquals("file:///offline/aaaa0039:00001", playerEngine.lastUri)
+
+        viewModel.reveal()
+        advanceUntilIdle()
+        assertEquals(MatchQuality.OFFLINE, viewModel.uiState.value.revealedInfo?.matchQuality)
+        viewModel.stop()
+    }
+
+    @Test
+    fun `a different card still uses the active source`() = runTest(dispatcher) {
+        val offlineTrack = sourceTrack.copy(
+            sourceId = MusicSourceId("offline"),
+            trackId = "aaaa0039:09999",
+        )
+        val registry = MusicSourceRegistry(
+            setOf(
+                FakeMusicSource(listOf(sourceTrack)),
+                FakeBoundSource(offlineTrack, "aaaa0039", "09999"),
+            ),
+        )
+        val viewModel = createViewModel(registry = registry)
+
+        viewModel.start("raw", "aaaa0039", "00001", hasMotionSensor = true)
+        advanceUntilIdle()
+
+        assertEquals("file:///track-1", playerEngine.lastUri)
+        viewModel.stop()
+    }
+
+    @Test
+    fun `manual override wins over an exact offline copy`() = runTest(dispatcher) {
+        val offlineTrack = sourceTrack.copy(
+            sourceId = MusicSourceId("offline"),
+            trackId = "aaaa0039:00001",
+        )
+        val overrideEntry = CardTrackOverrideEntity(
+            sku = "aaaa0039",
+            cardNumber = "00001",
+            sourceId = "fake",
+            trackId = "track-1",
+            cachedTrackTitle = "Hells Bells",
+            cachedTrackArtist = "AC/DC",
+            updatedAtEpochMs = 1L,
+        )
+        val registry = MusicSourceRegistry(
+            setOf(
+                FakeMusicSource(listOf(sourceTrack)),
+                FakeBoundSource(offlineTrack, "aaaa0039", "00001"),
+            ),
+        )
+        val viewModel = createViewModel(
+            registry = registry,
+            matchingEngine = TrackMatchingEngine(FakeOverrideDao(overrideEntry)),
+        )
+
+        viewModel.start("raw", "aaaa0039", "00001", hasMotionSensor = true)
+        advanceUntilIdle()
+        assertEquals("file:///track-1", playerEngine.lastUri)
+
+        viewModel.reveal()
+        advanceUntilIdle()
+        assertEquals(MatchQuality.MANUAL_OVERRIDE, viewModel.uiState.value.revealedInfo?.matchQuality)
+        viewModel.stop()
+    }
+
+    @Test
+    fun `unreachable override source falls back to an offline copy with the offline badge`() =
+        runTest(dispatcher) {
+            val offlineTrack = sourceTrack.copy(
+                sourceId = MusicSourceId("offline"),
+                trackId = "aaaa0039:00001",
+            )
+            val overrideEntry = CardTrackOverrideEntity(
+                sku = "aaaa0039",
+                cardNumber = "00001",
+                sourceId = "fake",
+                trackId = "track-1",
+                cachedTrackTitle = "Hells Bells",
+                cachedTrackArtist = "AC/DC",
+                updatedAtEpochMs = 1L,
+            )
+            val registry = MusicSourceRegistry(
+                setOf(
+                    FailingMusicSource(),
+                    FakeBoundSource(offlineTrack, "aaaa0039", "00001"),
+                ),
+            )
+            val viewModel = createViewModel(
+                registry = registry,
+                matchingEngine = TrackMatchingEngine(FakeOverrideDao(overrideEntry)),
+            )
+
+            viewModel.start("raw", "aaaa0039", "00001", hasMotionSensor = true)
+            advanceUntilIdle()
+            assertEquals("file:///offline/aaaa0039:00001", playerEngine.lastUri)
+
+            viewModel.reveal()
+            advanceUntilIdle()
+            assertEquals(MatchQuality.OFFLINE, viewModel.uiState.value.revealedInfo?.matchQuality)
+            viewModel.stop()
+        }
+
+    @Test
+    fun `local match of an offline download is labelled offline even with an override`() =
+        runTest(dispatcher) {
+            val localTrack = sourceTrack.copy(
+                sourceId = MusicSourceId("local"),
+                trackId = "42",
+            )
+            val localUri = "content://media/audio/42"
+            val overrideEntry = CardTrackOverrideEntity(
+                sku = "aaaa0039",
+                cardNumber = "00001",
+                sourceId = "fake",
+                trackId = "track-1",
+                cachedTrackTitle = "Hells Bells",
+                cachedTrackArtist = "AC/DC",
+                updatedAtEpochMs = 1L,
+            )
+            val registry = MusicSourceRegistry(
+                setOf(FailingMusicSource(), FakeLocalSource(localTrack, localUri)),
+            )
+            val offlineDao = mockk<OfflineDownloadDao>(relaxed = true)
+            coEvery { offlineDao.existsByContentUri(localUri) } returns true
+            val viewModel = createViewModel(
+                registry = registry,
+                matchingEngine = TrackMatchingEngine(FakeOverrideDao(overrideEntry)),
+                offlineDownloadDao = offlineDao,
+            )
+
+            viewModel.start("raw", "aaaa0039", "00001", hasMotionSensor = true)
+            advanceUntilIdle()
+            assertEquals(localUri, playerEngine.lastUri)
+
+            viewModel.reveal()
+            advanceUntilIdle()
+            assertEquals(MatchQuality.OFFLINE, viewModel.uiState.value.revealedInfo?.matchQuality)
+            viewModel.stop()
+        }
 }

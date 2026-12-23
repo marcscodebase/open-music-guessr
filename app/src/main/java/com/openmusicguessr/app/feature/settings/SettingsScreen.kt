@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Storage
@@ -46,6 +47,7 @@ import com.openmusicguessr.app.R
 fun SettingsScreen(
     onBack: () -> Unit,
     onMusicSources: () -> Unit,
+    onOfflineDownloads: () -> Unit,
     onEditionCheck: () -> Unit,
     onWireGuard: () -> Unit,
     onDatabase: () -> Unit,
@@ -90,6 +92,14 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_edition_check),
                 subtitle = stringResource(R.string.settings_edition_check_desc),
                 onClick = onEditionCheck,
+            )
+            SettingsEntry(
+                icon = Icons.Rounded.Download,
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                title = stringResource(R.string.settings_offline_downloads),
+                subtitle = stringResource(R.string.settings_offline_downloads_desc),
+                onClick = onOfflineDownloads,
             )
             SettingsEntry(
                 icon = Icons.Rounded.VpnLock,

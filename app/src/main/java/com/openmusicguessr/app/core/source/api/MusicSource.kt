@@ -1,5 +1,6 @@
 package com.openmusicguessr.app.core.source.api
 
+import com.openmusicguessr.app.core.model.OfflineDownloadQuality
 import com.openmusicguessr.app.core.model.SourceStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +14,12 @@ enum class SourceCapability {
     SUPPORTS_LIBRARY_FILTER,
     SUPPORTS_TRANSCODING,
     SUPPORTS_ISRC_LOOKUP,
+
+    /** Source serves files that were explicitly saved to the device (no network needed). */
+    SUPPORTS_OFFLINE_PLAYBACK,
+
+    /** Source can stream a track in a chosen quality so it can be written to `/Music`. */
+    SUPPORTS_OFFLINE_DOWNLOAD,
 }
 
 data class TrackSearchQuery(
@@ -28,10 +35,13 @@ data class SourceTrack(
     val trackId: String,
     val title: String,
     val artist: String,
+    val albumArtist: String? = null,
     val album: String? = null,
     val year: Int? = null,
     val durationMs: Long? = null,
     val artworkUrl: String? = null,
+    /** Backend container (e.g. Jellyfin `flac`) when the source knows it up front. */
+    val formatHint: String? = null,
 )
 
 data class PlaybackMedia(
@@ -83,4 +93,39 @@ interface MusicSource {
     suspend fun getTrackById(trackId: String): Result<SourceTrack?>
     suspend fun resolvePlaybackMedia(trackId: String): Result<PlaybackMedia>
     suspend fun listScopeFilters(): Result<List<SourceScopeFilter>> = Result.success(emptyList())
+
+    /**
+     * Returns the exact track bound to a Hitster card when the source knows such a binding
+     * (e.g. an offline download of that card). Default: the source has no direct card mapping.
+     */
+    suspend fun getTrackForCard(sku: String, cardNumber: String): Result<SourceTrack?> =
+        Result.success(null)
+}
+
+/**
+ * Media that can be written to a local file. `mimeTypeHint` is set by the source when the output
+ * format is known up front (e.g. MP3 transcoding); otherwise the HTTP `Content-Type` decides.
+ */
+data class DownloadableMedia(
+    val uri: String,
+    val headers: Map<String, String> = emptyMap(),
+    val mimeTypeHint: String? = null,
+    /** Jellyfin container (e.g. `flac`) or `mp3` for transcoded downloads. */
+    val fileExtensionHint: String? = null,
+) {
+    override fun toString(): String =
+        "DownloadableMedia(uri=${uri.substringBefore('?')}, headers=[redacted], " +
+            "mimeTypeHint=$mimeTypeHint, fileExtensionHint=$fileExtensionHint)"
+}
+
+/**
+ * Implemented by sources that can provide bytes for local offline storage (currently Jellyfin).
+ * Kept separate from [MusicSource] so a backend that cannot download does not need a stub.
+ */
+interface DownloadableMusicSource : MusicSource {
+    suspend fun resolveDownloadMedia(
+        trackId: String,
+        quality: OfflineDownloadQuality,
+        formatHint: String? = null,
+    ): Result<DownloadableMedia>
 }

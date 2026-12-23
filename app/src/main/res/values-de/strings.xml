@@ -104,6 +104,7 @@
     <!-- Sources -->
     <string name="source_local">Lokale Musik</string>
     <string name="source_jellyfin">Jellyfin</string>
+    <string name="source_offline">Offline-Downloads</string>
     <string name="source_navidrome">Navidrome</string>
     <string name="sources_title">Musikquellen</string>
     <string name="sources_active">Aktive Quelle</string>
@@ -195,6 +196,41 @@
     <string name="local_scanning">Wird eingelesen…</string>
     <string name="local_scan_done">%1$d Titel gefunden</string>
 
+    <!-- Offline downloads -->
+    <string name="settings_offline_downloads">Offline-Downloads</string>
+    <string name="settings_offline_downloads_desc">Editionen unter /Music für offline speichern</string>
+    <string name="offline_title">Offline-Downloads</string>
+    <string name="offline_intro">Speichere alle Karten einer Edition von Jellyfin auf dein Gerät. Die Dateien liegen im öffentlichen Musikordner in Interpret- und Albumordnern und lassen sich auch ohne Server abspielen.</string>
+    <string name="offline_jellyfin_required">Verbinde zuerst Jellyfin, um Titel herunterzuladen.</string>
+    <string name="offline_open_jellyfin">Jellyfin-Einstellungen öffnen</string>
+    <string name="offline_permission_body">Android 8 und 9 benötigen die Speicherberechtigung, um Dateien im Musikordner anzulegen.</string>
+    <string name="offline_summary_count">%1$d Titel gespeichert</string>
+    <string name="offline_delete_all">Alle löschen</string>
+    <string name="offline_quality">Download-Qualität</string>
+    <string name="offline_quality_desc">Bereits gespeicherte Titel behalten ihre Qualität, bis du sie erneut herunterlädst.</string>
+    <string name="offline_redownload">%1$d Titel in der neuen Qualität erneut laden</string>
+    <string name="offline_progress_title">Edition wird geladen</string>
+    <string name="offline_progress">%1$d / %2$d Karten verarbeitet</string>
+    <string name="offline_progress_issues">%1$d nicht gefunden · %2$d fehlgeschlagen</string>
+    <string name="offline_cancel">Download stoppen</string>
+    <string name="offline_no_editions">Noch keine Editionen vorhanden. Öffne einmal die Hitster-Datenbank-Einstellungen, um die mitgelieferten Editionen zu importieren.</string>
+    <string name="offline_edition_progress">%1$d / %2$d gespeichert</string>
+    <string name="offline_download">Herunterladen</string>
+    <string name="offline_continue">Fortsetzen</string>
+    <string name="offline_refresh">Aktualisieren</string>
+    <string name="offline_delete">Download löschen</string>
+    <string name="offline_delete_title">Diese Edition löschen?</string>
+    <string name="offline_delete_body">Die gespeicherten Dateien werden aus dem Musikordner entfernt. Jellyfin selbst wird nicht verändert.</string>
+    <string name="offline_delete_all_title">Alle Downloads löschen?</string>
+    <string name="offline_delete_all_body">Alle gespeicherten Titel werden aus dem Musikordner entfernt. Jellyfin selbst wird nicht verändert.</string>
+    <string name="offline_redownload_title">Neue Qualität verwenden?</string>
+    <string name="offline_redownload_body">%1$d gespeicherte Titel werden erneut heruntergeladen und durch die ausgewählte Qualität ersetzt.</string>
+    <string name="offline_redownload_confirm">Downloads ersetzen</string>
+    <string name="offline_error_jellyfin">Jellyfin ist nicht verbunden oder nicht erreichbar.</string>
+    <string name="offline_error_no_cards">Für diese Edition wurden keine Karten gefunden.</string>
+    <string name="offline_error_failed">Der Download konnte nicht abgeschlossen werden. Prüfe die Verbindung und versuche es erneut.</string>
+    <string name="offline_error_already_running">Es läuft bereits ein Download. Warte darauf oder stoppe ihn zuerst.</string>
+
     <!-- Scanner -->
     <string name="scanner_title">Karte scannen</string>
     <string name="scanner_hint">QR-Code im Rahmen halten</string>
@@ -266,6 +302,7 @@
     <string name="player_match_exact">Exakter Treffer</string>
     <string name="player_match_fuzzy">Ähnlicher Treffer</string>
     <string name="player_match_manual">Manuell zugeordnet</string>
+    <string name="player_match_offline">Offline-Kopie</string>
     <string name="player_match_missing">Kein Treffer</string>
     <string name="player_no_sensor_fallback">Kein Bewegungssensor gefunden. Countdown-Modus wird verwendet.</string>
     <string name="player_anonymized_note">Sperrbildschirm, Bluetooth und Smartwatch bleiben ohne Titelinformationen, bis du die Karte auflöst.</string>

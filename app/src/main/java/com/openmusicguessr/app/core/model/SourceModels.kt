@@ -20,6 +20,27 @@ enum class StreamingQuality(val maxBitrateBps: Int?, val labelKey: String) {
     MP3_128(128_000, "quality_128"),
 }
 
+/**
+ * Quality used when saving Jellyfin tracks to the device. `ORIGINAL` keeps the untouched file,
+ * the MP3 entries ask Jellyfin to transcode before the bytes are written to `/Music`.
+ */
+@Serializable
+enum class OfflineDownloadQuality(val maxBitrateBps: Int?, val labelKey: String) {
+    ORIGINAL(null, "quality_direct"),
+    MP3_320(320_000, "quality_320"),
+    MP3_192(192_000, "quality_192"),
+    MP3_128(128_000, "quality_128"),
+    ;
+
+    val isOriginal: Boolean
+        get() = maxBitrateBps == null
+
+    companion object {
+        fun fromNameOrDefault(name: String?): OfflineDownloadQuality =
+            entries.firstOrNull { it.name == name } ?: ORIGINAL
+    }
+}
+
 @Serializable
 enum class NavidromeFormat(val formatParam: String?, val maxBitrateKbps: Int?, val labelKey: String) {
     RAW(null, null, "format_raw"),

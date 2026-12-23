@@ -2,6 +2,7 @@ package com.openmusicguessr.app.feature.scanner
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.openmusicguessr.app.core.common.runCatchingCancellable
 import com.openmusicguessr.app.core.hitster.HitsterCardResolver
 import com.openmusicguessr.app.core.hitster.HitsterDatasetRepository
 import com.openmusicguessr.app.core.hitster.HitsterQrParser
@@ -18,6 +19,7 @@ import com.openmusicguessr.app.core.model.ResolvedHitsterCard
 import com.openmusicguessr.app.core.model.TriggerMode
 import com.openmusicguessr.app.core.source.MusicSourceRegistry
 import com.openmusicguessr.app.core.source.api.MusicSource
+import com.openmusicguessr.app.core.source.api.SourceCapability
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -158,7 +160,7 @@ class ScannerViewModel @Inject constructor(
             sourceRegistry.all().forEach(::add)
         }.distinctBy { it.id }
         return candidates.filter { source ->
-            runCatching { source.isConfigured.first() }.getOrDefault(false)
+            runCatchingCancellable { source.isConfigured.first() }.getOrDefault(false)
         }
     }
 
@@ -206,7 +208,7 @@ class ScannerViewModel @Inject constructor(
         _uiState.value = ScannerUiState.Resolving(cardNumber = parsedCardNumber)
         viewModelScope.launch {
             try {
-            val result = runCatching {
+            val result = runCatchingCancellable {
                 resolver.resolve(
                     rawQr = raw,
                     overrideSku = overrideSku,
@@ -235,15 +237,39 @@ class ScannerViewModel @Inject constructor(
                     var matched = false
                     var lastMatchError: String? = null
                     for (source in configuredSources) {
-                        val match = runCatching {
-                            matchingEngine.findBestMatch(result.card, source)
-                        }.getOrElse { error ->
-                            com.openmusicguessr.app.core.matching.TrackMatch(
-                                matchedTrack = null,
-                                quality = MatchQuality.MISSING,
-                                score = 0.0,
-                                error = error.message,
-                            )
+                        val match = if (
+                            SourceCapability.SUPPORTS_OFFLINE_PLAYBACK in source.capabilities
+                        ) {
+                            // Offline sources are an exact per-card index; a fuzzy search could
+                            // report a different downloaded song as "found".
+                            val track = runCatchingCancellable {
+                                source.getTrackForCard(result.card.sku, result.card.cardNumber)
+                                    .getOrNull()
+                            }.getOrNull()
+                            if (track != null) {
+                                com.openmusicguessr.app.core.matching.TrackMatch(
+                                    matchedTrack = track,
+                                    quality = MatchQuality.OFFLINE,
+                                    score = 1.0,
+                                )
+                            } else {
+                                com.openmusicguessr.app.core.matching.TrackMatch(
+                                    matchedTrack = null,
+                                    quality = MatchQuality.MISSING,
+                                    score = 0.0,
+                                )
+                            }
+                        } else {
+                            runCatchingCancellable {
+                                matchingEngine.findBestMatch(result.card, source)
+                            }.getOrElse { error ->
+                                com.openmusicguessr.app.core.matching.TrackMatch(
+                                    matchedTrack = null,
+                                    quality = MatchQuality.MISSING,
+                                    score = 0.0,
+                                    error = error.message,
+                                )
+                            }
                         }
                         if (match.matchedTrack != null && match.quality != MatchQuality.MISSING) {
                             matched = true
@@ -293,6 +319,8 @@ class ScannerViewModel @Inject constructor(
                     eventChannel.send(ScannerEvent.ScanFailed)
                 }
             }
+            } catch (cancellation: kotlinx.coroutines.CancellationException) {
+                throw cancellation
             } catch (error: Throwable) {
                 _uiState.value = ScannerUiState.Failure(
                     reason = ScannerFailure.ERROR,

@@ -102,3 +102,37 @@ interface PlayHistoryDao {
         entries.forEach { insert(it) }
     }
 }
+
+@Dao
+interface OfflineDownloadDao {
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(download: OfflineDownloadEntity)
+
+    @Query("SELECT * FROM offline_downloads ORDER BY downloadedAtEpochMs DESC")
+    fun observeAll(): Flow<List<OfflineDownloadEntity>>
+
+    @Query("SELECT * FROM offline_downloads")
+    suspend fun getAll(): List<OfflineDownloadEntity>
+
+    @Query("SELECT * FROM offline_downloads WHERE sku = :sku ORDER BY cardNumber")
+    suspend fun getBySku(sku: String): List<OfflineDownloadEntity>
+
+    @Query("SELECT * FROM offline_downloads WHERE sku = :sku AND cardNumber = :cardNumber LIMIT 1")
+    suspend fun get(sku: String, cardNumber: String): OfflineDownloadEntity?
+
+    @Query("DELETE FROM offline_downloads WHERE sku = :sku AND cardNumber = :cardNumber")
+    suspend fun delete(sku: String, cardNumber: String)
+
+    @Query("DELETE FROM offline_downloads WHERE sku = :sku")
+    suspend fun deleteBySku(sku: String)
+
+    @Query("DELETE FROM offline_downloads")
+    suspend fun deleteAll()
+
+    @Query("SELECT COUNT(*) FROM offline_downloads")
+    fun observeCount(): Flow<Int>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM offline_downloads WHERE contentUri = :contentUri)")
+    suspend fun existsByContentUri(contentUri: String): Boolean
+}

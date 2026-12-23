@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.openmusicguessr.app.core.audio.PlayerEngine
 import com.openmusicguessr.app.core.common.ErrorSanitizer
+import com.openmusicguessr.app.core.common.runCatchingCancellable
 import com.openmusicguessr.app.core.audio.PreviewEngine
 import com.openmusicguessr.app.core.database.CardTrackOverrideEntity
+import com.openmusicguessr.app.core.database.OfflineDownloadDao
 import com.openmusicguessr.app.core.database.PlayHistoryDao
 import com.openmusicguessr.app.core.database.PlayHistoryEntity
 import com.openmusicguessr.app.core.datastore.UserPreferencesStore
@@ -23,8 +25,10 @@ import com.openmusicguessr.app.core.model.TriggerMode
 import com.openmusicguessr.app.core.model.UserPreferences
 import com.openmusicguessr.app.core.source.MusicSourceRegistry
 import com.openmusicguessr.app.core.source.api.MusicSource
+import com.openmusicguessr.app.core.source.api.SourceCapability
 import com.openmusicguessr.app.core.source.api.SourceTrack
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -100,6 +104,7 @@ class PlayerViewModel @Inject constructor(
     private val previewPlayer: PreviewEngine,
     private val userPreferencesStore: UserPreferencesStore,
     private val playHistoryDao: PlayHistoryDao,
+    private val offlineDownloadDao: OfflineDownloadDao,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PlayerUiState())
@@ -185,7 +190,7 @@ class PlayerViewModel @Inject constructor(
 
                 is HitsterResolveResult.Success -> {
                     card = resolved.card
-                    val editionName = runCatching {
+                    val editionName = runCatchingCancellable {
                         datasetRepository.getEditions()
                             .firstOrNull { edition -> edition.sku == resolved.card.sku }
                             ?.name
@@ -209,6 +214,8 @@ class PlayerViewModel @Inject constructor(
                     preparePlayback(selectedMatch.matchedTrack)
                 }
             }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
             } catch (error: Throwable) {
                 _uiState.update {
                     it.copy(
@@ -235,15 +242,73 @@ class PlayerViewModel @Inject constructor(
         }
         var lastError: String? = null
         var firstUsableSource: MusicSource? = null
+
+        suspend fun exactCardBinding(): Pair<MusicSource, TrackMatch>? {
+            for (candidate in configured) {
+                if (!runCatchingCancellable { candidate.isConfigured.first() }.getOrDefault(false)) continue
+                if (firstUsableSource == null) firstUsableSource = candidate
+                val exact = runCatchingCancellable {
+                    candidate.getTrackForCard(resolvedCard.sku, resolvedCard.cardNumber).getOrNull()
+                }.getOrNull() ?: continue
+                return candidate to TrackMatch(
+                    matchedTrack = exact,
+                    quality = MatchQuality.OFFLINE,
+                    score = 1.0,
+                    candidates = listOf(ScoredTrack(exact, 1.0)),
+                )
+            }
+            return null
+        }
+
+        // Manual overrides always win. Only when none exist do we take the fast offline path;
+        // otherwise the override/fuzzy pass gets the first chance and the exact binding below
+        // remains the fallback when the configured server is unreachable.
+        val hasAnyOverride = configured.any { candidate ->
+            runCatchingCancellable { candidate.isConfigured.first() }.getOrDefault(false) &&
+                runCatchingCancellable {
+                    matchingEngine.hasOverride(
+                        resolvedCard.sku,
+                        resolvedCard.cardNumber,
+                        candidate.id.value,
+                    )
+                }.getOrDefault(false)
+        }
+
+        if (!hasAnyOverride) {
+            exactCardBinding()?.let { return it }
+        }
+
         for (candidate in configured) {
-            if (!runCatching { candidate.isConfigured.first() }.getOrDefault(false)) continue
+            // Offline copies must only be reached through the exact per-card binding; a fuzzy
+            // match there would label the reveal as an exact/fuzzy stream match.
+            if (SourceCapability.SUPPORTS_OFFLINE_PLAYBACK in candidate.capabilities) continue
+            if (!runCatchingCancellable { candidate.isConfigured.first() }.getOrDefault(false)) continue
             if (firstUsableSource == null) firstUsableSource = candidate
             val result = matchingEngine.findBestMatch(resolvedCard, candidate)
             if (result.matchedTrack != null && result.quality != MatchQuality.MISSING) {
-                return candidate to result
+                // The Local source also indexes our downloads in /Music. Never let such a
+                // match masquerade as an EXACT/FUZZY stream match.
+                val quality = if (result.quality == MatchQuality.MANUAL_OVERRIDE) {
+                    result.quality
+                } else {
+                    val playbackUri = runCatchingCancellable {
+                        candidate.resolvePlaybackMedia(result.matchedTrack.trackId)
+                            .getOrNull()
+                            ?.uri
+                    }.getOrNull()
+                    if (isOfflineDownloadUri(playbackUri)) {
+                        MatchQuality.OFFLINE
+                    } else {
+                        result.quality
+                    }
+                }
+                return candidate to result.copy(quality = quality)
             }
             lastError = result.error ?: lastError
         }
+
+        exactCardBinding()?.let { return it }
+
         source = firstUsableSource
         _uiState.update { it.copy(errorDetail = ErrorSanitizer.sanitize(lastError)) }
         return null
@@ -279,7 +344,7 @@ class PlayerViewModel @Inject constructor(
         audioPlayer.prepare(playback.uri, playback.headers, introSkipMs)
         reapplyRevealedMetadata()
 
-        if (historyId == null) historyId = runCatching {
+        if (historyId == null) historyId = runCatchingCancellable {
             playHistoryDao.insert(
                 PlayHistoryEntity(
                     sku = card?.sku.orEmpty(),
@@ -397,7 +462,7 @@ class PlayerViewModel @Inject constructor(
         )
         val id = historyId ?: return
         viewModelScope.launch {
-            runCatching { playHistoryDao.setRevealed(id, true) }
+            runCatchingCancellable { playHistoryDao.setRevealed(id, true) }
         }
     }
 
@@ -407,7 +472,7 @@ class PlayerViewModel @Inject constructor(
         if (!_uiState.value.isRevealed) return
         viewModelScope.launch {
             _uiState.update { it.copy(candidatesLoading = true, candidates = emptyList()) }
-            val candidates = runCatching {
+            val candidates = runCatchingCancellable {
                 matchingEngine.findCandidates(currentCard, activeSource)
             }.getOrDefault(emptyList())
             _uiState.update { it.copy(candidatesLoading = false, candidates = candidates) }
@@ -439,7 +504,7 @@ class PlayerViewModel @Inject constructor(
         val currentCard = card ?: return
         val activeSource = source ?: return
         viewModelScope.launch {
-            runCatching {
+            runCatchingCancellable {
                 CardTrackOverrideEntity(
                     sku = currentCard.sku,
                     cardNumber = currentCard.cardNumber,
@@ -451,7 +516,7 @@ class PlayerViewModel @Inject constructor(
                     updatedAtEpochMs = System.currentTimeMillis(),
                 )
             }.onSuccess { entity ->
-                runCatching { datasetRepository.saveOverride(entity) }
+                runCatchingCancellable { datasetRepository.saveOverride(entity) }
             }
             match = TrackMatch(
                 matchedTrack = track,
@@ -472,6 +537,9 @@ class PlayerViewModel @Inject constructor(
             preparePlayback(track, autoStart = _uiState.value.isRevealed)
         }
     }
+
+    private suspend fun isOfflineDownloadUri(uri: String?): Boolean =
+        uri != null && runCatchingCancellable { offlineDownloadDao.existsByContentUri(uri) }.getOrDefault(false)
 
     private fun reapplyRevealedMetadata() {
         val info = _uiState.value.revealedInfo ?: return

@@ -104,6 +104,7 @@
     <!-- Sources -->
     <string name="source_local">Local music</string>
     <string name="source_jellyfin">Jellyfin</string>
+    <string name="source_offline">Offline downloads</string>
     <string name="source_navidrome">Navidrome</string>
     <string name="sources_title">Music sources</string>
     <string name="sources_active">Active source</string>
@@ -195,6 +196,41 @@
     <string name="local_scanning">Scanning…</string>
     <string name="local_scan_done">Found %1$d tracks</string>
 
+    <!-- Offline downloads -->
+    <string name="settings_offline_downloads">Offline downloads</string>
+    <string name="settings_offline_downloads_desc">Save editions to /Music for offline play</string>
+    <string name="offline_title">Offline downloads</string>
+    <string name="offline_intro">Save every card of an edition from Jellyfin to your device. Files are stored in the public Music folder using artist and album folders, and play even when the server is offline.</string>
+    <string name="offline_jellyfin_required">Connect Jellyfin first to download tracks.</string>
+    <string name="offline_open_jellyfin">Open Jellyfin settings</string>
+    <string name="offline_permission_body">Android 8 and 9 need storage permission to write files into the Music folder.</string>
+    <string name="offline_summary_count">%1$d tracks saved</string>
+    <string name="offline_delete_all">Delete all</string>
+    <string name="offline_quality">Download quality</string>
+    <string name="offline_quality_desc">Already saved tracks keep their quality until you download them again.</string>
+    <string name="offline_redownload">Download %1$d tracks again in the new quality</string>
+    <string name="offline_progress_title">Downloading edition</string>
+    <string name="offline_progress">%1$d / %2$d cards processed</string>
+    <string name="offline_progress_issues">%1$d not found · %2$d failed</string>
+    <string name="offline_cancel">Stop download</string>
+    <string name="offline_no_editions">No editions available yet. Open the Hitster database settings once to import the bundled editions.</string>
+    <string name="offline_edition_progress">%1$d / %2$d saved</string>
+    <string name="offline_download">Download</string>
+    <string name="offline_continue">Continue</string>
+    <string name="offline_refresh">Refresh</string>
+    <string name="offline_delete">Delete download</string>
+    <string name="offline_delete_title">Delete this edition?</string>
+    <string name="offline_delete_body">The saved files are removed from the Music folder. Jellyfin itself is not changed.</string>
+    <string name="offline_delete_all_title">Delete all downloads?</string>
+    <string name="offline_delete_all_body">All saved tracks are removed from the Music folder. Jellyfin itself is not changed.</string>
+    <string name="offline_redownload_title">Use the new quality?</string>
+    <string name="offline_redownload_body">%1$d saved tracks will be downloaded again and replaced with the selected quality.</string>
+    <string name="offline_redownload_confirm">Replace downloads</string>
+    <string name="offline_error_jellyfin">Jellyfin is not connected or not reachable.</string>
+    <string name="offline_error_no_cards">No cards found for this edition.</string>
+    <string name="offline_error_failed">The download could not be completed. Check the connection and try again.</string>
+    <string name="offline_error_already_running">A download is already running. Wait for it to finish or stop it first.</string>
+
     <!-- Scanner -->
     <string name="scanner_title">Scan card</string>
     <string name="scanner_hint">Hold the QR code inside the frame</string>
@@ -266,6 +302,7 @@
     <string name="player_match_exact">Exact match</string>
     <string name="player_match_fuzzy">Fuzzy match</string>
     <string name="player_match_manual">Manual override</string>
+    <string name="player_match_offline">Offline copy</string>
     <string name="player_match_missing">No match</string>
     <string name="player_no_sensor_fallback">No motion sensor found. Using countdown mode.</string>
     <string name="player_anonymized_note">Lockscreen, Bluetooth and smartwatch metadata stay hidden until you reveal the card.</string>

@@ -39,6 +39,9 @@ object NavidromeConfigRoute
 object LocalMusicConfigRoute
 
 @Serializable
+object OfflineDownloadsRoute
+
+@Serializable
 object EditionCheckRoute
 
 @Serializable

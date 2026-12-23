@@ -27,6 +27,7 @@ A complete, code-verified overview of all features currently implemented in **Op
 - **Local Android Music Library (`LocalMediaStoreMusicSource`):** Plays audio files directly via `MediaStore` with optional folder filtering and minimum track-length filter.
 - **Jellyfin Media Server (`JellyfinMusicSource`):** Supports both **Username / Password** and server-enabled **Jellyfin Quick Connect** sign-in, scheme-optional server URL normalization (`http://` / `https://`), library or playlist scope filtering with optional whole-server fallback, and Direct Stream (original) or MP3 transcoding (`320 / 192 / 128 kbps`).
 - **Navidrome / Subsonic (`NavidromeMusicSource`):** Connects via Subsonic API v1.16.1 salted-MD5 authentication with optional playlist filtering and original (raw), MP3 (`320 / 192 / 128 kbps`), or Opus `128 kbps` streaming.
+- **Offline Edition Downloads (`OfflineDownloadManager` / `OfflineLibraryMusicSource`):** Saves every matched card of a Hitster edition from Jellyfin to the device. Files follow Jellyfin's artist/album layout inside the public `/Music` folder (`Music/<Artist>/<Album>/<Artist> - <Title>.<ext>`), are indexed in Room and MediaStore, and are played from the exact per-card offline binding even when the server is unreachable. Download quality is configurable (original stream or MP3 `320 / 192 / 128 kbps`) and can be changed later, which re-downloads and replaces the existing files. Android 10+ writes via MediaStore without storage permission; Android 8/9 requests `WRITE_EXTERNAL_STORAGE`.
 
 ---
 

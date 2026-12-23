@@ -347,6 +347,7 @@ fun EditionCheckScreen(
                     MatchQuality.FUZZY -> Amber
                     MatchQuality.MISSING -> ErrorRed
                     MatchQuality.MANUAL_OVERRIDE -> ElectricCyan
+                    MatchQuality.OFFLINE -> ElectricCyan
                 }
                 Card(
                     colors = CardDefaults.cardColors(
@@ -476,5 +477,6 @@ private fun qualityLabel(quality: MatchQuality): String = stringResource(
         MatchQuality.FUZZY -> R.string.edition_check_fuzzy
         MatchQuality.MISSING -> R.string.edition_check_missing
         MatchQuality.MANUAL_OVERRIDE -> R.string.edition_check_manual
+        MatchQuality.OFFLINE -> R.string.player_match_offline
     },
 )

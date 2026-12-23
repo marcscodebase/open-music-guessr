@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.openmusicguessr.app.core.model.AppLanguage
 import com.openmusicguessr.app.core.model.DurationMode
+import com.openmusicguessr.app.core.model.OfflineDownloadQuality
 import com.openmusicguessr.app.core.model.TriggerMode
 import com.openmusicguessr.app.core.model.UserPreferences
 import com.openmusicguessr.app.core.model.WireGuardMode
@@ -43,6 +44,9 @@ class UserPreferencesStore @Inject constructor(
             bundledDatasetVersion = prefs[KEY_BUNDLED_DATASET_VERSION] ?: 0,
             wireGuardMode = WireGuardMode.fromNameOrDefault(prefs[KEY_WIREGUARD_MODE]),
             appLanguage = AppLanguage.fromTag(prefs[KEY_APP_LANGUAGE]),
+            offlineDownloadQuality = OfflineDownloadQuality.fromNameOrDefault(
+                prefs[KEY_OFFLINE_DOWNLOAD_QUALITY],
+            ),
         )
     }
 
@@ -113,6 +117,10 @@ class UserPreferencesStore @Inject constructor(
         if (language.tag == null) prefs.remove(KEY_APP_LANGUAGE) else prefs[KEY_APP_LANGUAGE] = language.tag
     }
 
+    suspend fun setOfflineDownloadQuality(quality: OfflineDownloadQuality) = edit { prefs ->
+        prefs[KEY_OFFLINE_DOWNLOAD_QUALITY] = quality.name
+    }
+
     private suspend fun edit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         dataStore.edit(block)
     }
@@ -135,5 +143,6 @@ class UserPreferencesStore @Inject constructor(
         val KEY_BUNDLED_DATASET_VERSION = intPreferencesKey("bundled_dataset_version")
         val KEY_WIREGUARD_MODE = stringPreferencesKey("wireguard_mode")
         val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
+        val KEY_OFFLINE_DOWNLOAD_QUALITY = stringPreferencesKey("offline_download_quality")
     }
 }
