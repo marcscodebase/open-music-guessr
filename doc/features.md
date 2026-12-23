@@ -26,7 +26,7 @@ A complete, code-verified overview of all features currently implemented in **Op
 - **Active Source & Fallback Ordering:** Configure an active primary source and ordered fallback sources that are queried automatically when the primary source cannot fulfill a card.
 - **Local Android Music Library (`LocalMediaStoreMusicSource`):** Plays audio files directly via `MediaStore` with optional folder filtering and minimum track-length filter.
 - **Jellyfin Media Server (`JellyfinMusicSource`):** Supports both **Username / Password** and server-enabled **Jellyfin Quick Connect** sign-in, scheme-optional server URL normalization (`http://` / `https://`), library or playlist scope filtering with optional whole-server fallback, and Direct Stream (original) or MP3 transcoding (`320 / 192 / 128 kbps`).
-- **Navidrome / Subsonic (`NavidromeMusicSource`):** Connects via Subsonic API v1.16.1 salted-MD5 authentication with optional playlist filtering and original (raw) or Opus 128 kbps streaming.
+- **Navidrome / Subsonic (`NavidromeMusicSource`):** Connects via Subsonic API v1.16.1 salted-MD5 authentication with optional playlist filtering and original (raw), MP3 (`320 / 192 / 128 kbps`), or Opus `128 kbps` streaming.
 
 ---
 
