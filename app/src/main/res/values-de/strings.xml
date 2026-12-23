@@ -222,7 +222,6 @@
     <string name="player_paused">Pausiert</string>
     <string name="player_finished">Ausschnitt beendet</string>
     <string name="player_reveal">Lösung anzeigen</string>
-    <string name="player_reveal_hold_hint">Eine Sekunde lang gedrückt halten</string>
     <string name="player_reveal_confirm_title">Lösung anzeigen?</string>
     <string name="player_reveal_confirm_body">Titel, Interpret und Jahr werden für alle am Tisch sichtbar.</string>
     <string name="player_reveal_confirm">Anzeigen</string>
@@ -300,6 +299,7 @@
     <string name="wireguard_paste_title">WireGuard-Konfiguration einfügen</string>
     <string name="wireguard_paste_hint">[Interface]\nPrivateKey = …</string>
     <string name="wireguard_import">Importieren</string>
+    <string name="wireguard_default_profile_name">Heimnetz</string>
     <string name="wireguard_profile">Profil</string>
     <string name="wireguard_interface">Interface-Adresse</string>
     <string name="wireguard_endpoint">Endpunkt</string>
@@ -321,6 +321,16 @@
     <string name="wireguard_delete_body">Die importierte Konfiguration und die Schlüssel werden von diesem Gerät entfernt.</string>
     <string name="wireguard_no_profile">Noch kein Profil importiert</string>
     <string name="wireguard_native_unavailable">Die eingebettete WireGuard-Engine ist für diese Geräte-ABI nicht verfügbar. Alle anderen Funktionen bleiben nutzbar.</string>
+    <string name="wireguard_test_no_config">Kein WireGuard-Profil importiert.</string>
+    <string name="wireguard_test_native_unavailable">Die eingebettete WireGuard-Engine ist auf diesem Gerät nicht verfügbar.</string>
+    <string name="wireguard_test_no_network">Das Gerät hat keine Netzwerkverbindung.</string>
+    <string name="wireguard_test_start_failed">Der WireGuard-Tunnel konnte nicht gestartet werden.</string>
+    <string name="wireguard_test_reached">%1$s:%2$d über den Tunnel erreicht (%3$s ms).</string>
+    <string name="wireguard_test_dial_failed">Tunnel aktiv, aber %1$s:%2$d ist nicht erreichbar (%3$s ms).</string>
+    <string name="wireguard_test_active">WireGuard-Tunnel aktiv (%1$s ms).</string>
+    <string name="wireguard_test_no_handshake">Noch kein Handshake mit %1$s. Prüfe UDP-Port und Peer-Schlüssel.</string>
+    <string name="wireguard_error_resolve_failed">Der WireGuard-Host %1$s konnte nicht aufgelöst werden.</string>
+    <string name="wireguard_error_start_failed">Der eingebettete WireGuard-Tunnel konnte nicht gestartet werden.</string>
     <string name="wireguard_import_empty">Die ausgewählte Datei ist leer.</string>
     <string name="wireguard_profile_required">Importiere zuerst ein WireGuard-Profil, bevor du den Tunnel aktivierst.</string>
     <string name="wireguard_error_empty">Die Konfiguration ist leer.</string>
@@ -336,8 +346,6 @@
     <string name="wireguard_error_invalid_allowed_ips">Ein AllowedIPs-Eintrag ist ungültig.</string>
     <string name="wireguard_import_success">Profil importiert</string>
     <string name="wireguard_import_failure">Import fehlgeschlagen: %1$s</string>
-    <string name="wireguard_test_success">%1$s</string>
-    <string name="wireguard_test_failure">%1$s</string>
     <string name="wireguard_handshake_never">Nie</string>
     <string name="wireguard_seconds_ago">Vor %1$d s</string>
     <string name="wireguard_traffic_format">↓ %1$s · ↑ %2$s</string>
@@ -387,7 +395,7 @@
     <string name="about_license">Lizenz</string>
     <string name="about_license_value">GNU General Public License v3.0</string>
     <string name="about_attribution">Danksagungen</string>
-    <string name="about_attribution_body">Hitster-Kartenzuordnungen: songseeker-hitster-playlists von Andreas Gruber (MIT). WireGuard: wireguard-go. QR-Decoding: ZXing. Wiedergabe: AndroidX Media3. Kamera: CameraX. Netzwerk: OkHttp. Bilder: Coil. Übersetzungen und App: die Open-Music-Guessr-Mitwirkenden.</string>
+    <string name="about_attribution_body">Hitster-Kartenzuordnungen: songseeker-hitster-playlists von Andreas Gruber (MIT). WireGuard: wireguard-go. QR-Decoding: ZXing. Wiedergabe: AndroidX Media3. Kamera: CameraX. Netzwerk: OkHttp. Übersetzungen und App: die Open-Music-Guessr-Mitwirkenden.</string>
     <string name="about_source_code">Quellcode</string>
     <string name="about_mit_credit">MIT-Lizenz — Copyright 2024 Andreas Gruber</string>
 

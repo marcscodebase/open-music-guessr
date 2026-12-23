@@ -1,5 +1,6 @@
 package com.openmusicguessr.app.core.network.wireguard
 
+import com.openmusicguessr.app.R
 import com.openmusicguessr.app.core.common.AppDispatcher
 import com.openmusicguessr.app.core.common.ApplicationScope
 import com.openmusicguessr.app.core.common.Dispatcher
@@ -344,13 +345,13 @@ class WireGuardTunnelManager @Inject constructor(
                 ?: return@withContext WireGuardConnectionTestResult(
                     success = false,
                     viaTunnel = false,
-                    message = "No WireGuard configuration imported",
+                    messageRes = R.string.wireguard_test_no_config,
                 )
             if (!nativeEngine.isAvailable) {
                 return@withContext WireGuardConnectionTestResult(
                     success = false,
                     viaTunnel = false,
-                    message = "Embedded WireGuard native library is not available on this device ABI",
+                    messageRes = R.string.wireguard_test_native_unavailable,
                 )
             }
             val net = networkMonitor.currentNetworkState()
@@ -358,7 +359,7 @@ class WireGuardTunnelManager @Inject constructor(
                 return@withContext WireGuardConnectionTestResult(
                     success = false,
                     viaTunnel = false,
-                    message = "Device has no internet connection",
+                    messageRes = R.string.wireguard_test_no_network,
                 )
             }
 
@@ -379,7 +380,7 @@ class WireGuardTunnelManager @Inject constructor(
                 return@withContext WireGuardConnectionTestResult(
                     success = false,
                     viaTunnel = true,
-                    message = _status.value.errorMessage ?: "Failed to start WireGuard tunnel",
+                    messageRes = R.string.wireguard_test_start_failed,
                 )
             }
             if (newlyStarted && !shouldTearDownAfterTest) {
@@ -403,14 +404,16 @@ class WireGuardTunnelManager @Inject constructor(
                             success = true,
                             viaTunnel = true,
                             latencyMs = dial.latencyMs,
-                            message = "Reached $host:$port via WireGuard (${dial.latencyMs} ms)",
+                            messageRes = R.string.wireguard_test_reached,
+                            messageArgs = listOf(host, port.toString(), dial.latencyMs.toString()),
                         )
                     } else {
                         WireGuardConnectionTestResult(
                             success = false,
                             viaTunnel = true,
                             latencyMs = dial.latencyMs,
-                            message = "Tunnel started, but could not reach $host:$port: ${dial.error ?: "timeout"}",
+                            messageRes = R.string.wireguard_test_dial_failed,
+                            messageArgs = listOf(host, port.toString(), dial.latencyMs.toString()),
                         )
                     }
                 } else {
@@ -425,13 +428,15 @@ class WireGuardTunnelManager @Inject constructor(
                             success = true,
                             viaTunnel = true,
                             latencyMs = dial.latencyMs,
-                            message = "WireGuard tunnel active (${dial.latencyMs} ms)",
+                            messageRes = R.string.wireguard_test_active,
+                            messageArgs = listOf(dial.latencyMs.toString()),
                         )
                     } else {
                         WireGuardConnectionTestResult(
                             success = false,
                             viaTunnel = true,
-                            message = "No handshake with ${config.endpoint} yet. Check UDP port & peer keys.",
+                            messageRes = R.string.wireguard_test_no_handshake,
+                            messageArgs = listOf(config.endpoint),
                         )
                     }
                 }
@@ -517,7 +522,8 @@ class WireGuardTunnelManager @Inject constructor(
                         mode = trigger.mode,
                         state = WireGuardTunnelState.CONNECTED,
                         isRoutingThroughTunnel = true,
-                        errorMessage = null,
+                        errorMessageRes = null,
+                        errorMessageArgs = emptyList(),
                     )
                     return@withLock
                 }
@@ -554,17 +560,23 @@ class WireGuardTunnelManager @Inject constructor(
         _status.value = _status.value.copy(
             mode = mode,
             state = WireGuardTunnelState.CONNECTING,
-            errorMessage = null,
+            errorMessageRes = null,
+            errorMessageArgs = emptyList(),
         )
         val endpointParts = WireGuardConfigParser.splitEndpoint(config.endpoint)
         if (endpointParts == null) {
-            stopTunnelLocked(mode, WireGuardTunnelState.ERROR, "Invalid WireGuard endpoint")
+            stopTunnelLocked(mode, WireGuardTunnelState.ERROR, R.string.wireguard_error_invalid_endpoint)
             return false
         }
         val (endpointHost, endpointPort) = endpointParts
         val resolvedIp = resolveEndpointIpWithRetry(endpointHost)
         if (resolvedIp == null) {
-            stopTunnelLocked(mode, WireGuardTunnelState.ERROR, "Could not resolve WireGuard host: $endpointHost")
+            stopTunnelLocked(
+                mode,
+                WireGuardTunnelState.ERROR,
+                R.string.wireguard_error_resolve_failed,
+                listOf(endpointHost),
+            )
             return false
         }
         val numericEndpoint = WireGuardConfigParser.formatNumericEndpoint(resolvedIp, endpointPort)
@@ -582,7 +594,7 @@ class WireGuardTunnelManager @Inject constructor(
                 state = WireGuardTunnelState.ERROR,
                 mode = mode,
                 isRoutingThroughTunnel = false,
-                errorMessage = startResult.error ?: "Failed to start embedded WireGuard tunnel",
+                errorMessageRes = R.string.wireguard_error_start_failed,
             )
             evictConnections()
             return false
@@ -656,7 +668,8 @@ class WireGuardTunnelManager @Inject constructor(
     private fun stopTunnelLocked(
         mode: WireGuardMode,
         newState: WireGuardTunnelState,
-        errorMessage: String? = null,
+        errorMessageRes: Int? = null,
+        errorMessageArgs: List<String> = emptyList(),
     ) {
         val wasActive = activeProxy != null
         activeProxy = null
@@ -666,7 +679,8 @@ class WireGuardTunnelManager @Inject constructor(
             state = newState,
             mode = mode,
             isRoutingThroughTunnel = false,
-            errorMessage = errorMessage,
+            errorMessageRes = errorMessageRes,
+            errorMessageArgs = errorMessageArgs,
         )
         if (wasActive) evictConnections()
     }

@@ -90,7 +90,7 @@ fun EditionCheckScreen(
                     ) {
                         Text(
                             text = selectedEdition?.let {
-                                "${it.name} (${it.cardCount})"
+                                stringResource(R.string.edition_with_count, it.name, it.cardCount)
                             } ?: stringResource(R.string.status_loading),
                             modifier = Modifier.weight(1f),
                         )

@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -64,7 +65,26 @@ class HitsterAudioPlayer @Inject constructor(
         .setLooper(Looper.getMainLooper())
         .build()
 
-    private val mediaSession: MediaSession = MediaSession.Builder(context, player).build()
+    @Volatile
+    private var revealedMetadata: MediaMetadata? = null
+
+    /**
+     * MediaSession-facing view of the player. The underlying ExoPlayer item stays anonymized
+     * forever; after an explicit reveal this overlay exposes real metadata without replacing the
+     * media item (which would re-open the stream and interrupt playback).
+     */
+    private val sessionPlayer = object : ForwardingPlayer(player) {
+        override fun getMediaMetadata(): MediaMetadata =
+            revealedMetadata ?: super.getMediaMetadata()
+
+        override fun getCurrentMediaItem(): MediaItem? {
+            val current = super.getCurrentMediaItem() ?: return null
+            val metadata = revealedMetadata ?: return current
+            return current.buildUpon().setMediaMetadata(metadata).build()
+        }
+    }
+
+    private val mediaSession: MediaSession = MediaSession.Builder(context, sessionPlayer).build()
 
     private val _snapshot = MutableStateFlow(AudioSnapshot())
     override val snapshot: StateFlow<AudioSnapshot> = _snapshot.asStateFlow()
@@ -182,6 +202,10 @@ class HitsterAudioPlayer @Inject constructor(
         player.stop()
         player.clearMediaItems()
         okHttpDataSourceFactory.setDefaultRequestProperties(emptyMap())
+        revealedMetadata = null
+        revealedTitle = null
+        revealedArtist = null
+        revealedArtwork = null
         _snapshot.value = AudioSnapshot()
     }
 
@@ -205,19 +229,14 @@ class HitsterAudioPlayer @Inject constructor(
         revealedTitle = title
         revealedArtist = artist
         revealedArtwork = artworkUrl
-        val index = player.currentMediaItemIndex
-        val current = player.currentMediaItem ?: return
-        if (index < 0) return
-        val metadata = MediaMetadata.Builder()
+        revealedMetadata = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setArtworkUri(artworkUrl?.let { android.net.Uri.parse(it) })
             .build()
-        val position = player.currentPosition
-        val wasPlaying = player.isPlaying
-        player.replaceMediaItem(index, current.buildUpon().setMediaMetadata(metadata).build())
-        player.seekTo(position)
-        if (wasPlaying) player.play()
+        // Nudge the session to republish metadata; seeking to the current position does not
+        // re-prepare the stream, so playback continues seamlessly.
+        if (player.mediaItemCount > 0) player.seekTo(player.currentPosition)
     }
 
     override fun setClip(clipDurationMs: Long?) {

@@ -1,9 +1,5 @@
 package com.openmusicguessr.app.di
 
-import android.content.Context
-import coil3.ImageLoader
-import coil3.network.okhttp.OkHttpNetworkFetcherFactory
-import coil3.request.crossfade
 import com.openmusicguessr.app.core.network.ConnectivityManagerNetworkMonitor
 import com.openmusicguessr.app.core.network.NetworkMonitor
 import com.openmusicguessr.app.core.network.ServerUrlNormalizer
@@ -15,7 +11,6 @@ import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
@@ -75,7 +70,7 @@ object NetworkModule {
 
     /**
      * Client used exclusively for media-server traffic (Jellyfin, Navidrome, Media3 streaming).
-     * Milestone 5 attaches the embedded WireGuard proxy selector/interceptors here.
+     * WireGuard proxy selector/interceptors are attached here; public metadata never sees them.
      */
     @Provides
     @Singleton
@@ -93,18 +88,6 @@ object NetworkModule {
         tunnelManager.registerConnectionEvictor { client.connectionPool.evictAll() }
         return client
     }
-
-    @Provides
-    @Singleton
-    fun provideImageLoader(
-        @ApplicationContext context: Context,
-        @MediaServerClient client: OkHttpClient,
-    ): ImageLoader = ImageLoader.Builder(context)
-        .components {
-            add(OkHttpNetworkFetcherFactory(callFactory = { client }))
-        }
-        .crossfade(true)
-        .build()
 }
 
 @Module

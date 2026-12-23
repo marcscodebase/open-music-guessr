@@ -213,8 +213,9 @@ class LocalMediaStoreMusicSource @Inject constructor(
 
             while (cursor.moveToNext()) {
                 val path = pathIndex.takeIf { it >= 0 }?.let { cursor.getString(it) }.orEmpty()
-                if (folderPrefix != null && path.isNotEmpty() && !path.startsWith(folderPrefix)) continue
-                if (folderPrefix != null && path.isEmpty()) continue
+                if (!matchesFolderFilter(path, folderPrefix, isRelativePath = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)) {
+                    continue
+                }
                 val duration = cursor.getLong(durationIndex)
                 if (duration < minDurationMs) continue
                 val title = cursor.getString(titleIndex) ?: continue
@@ -266,5 +267,29 @@ class LocalMediaStoreMusicSource @Inject constructor(
     companion object {
         const val ID = "local"
         private const val INDEX_TTL_MS = 2L * 60L * 1000L
+    }
+}
+
+
+/**
+ * Matches MediaStore paths against the configured folder. API 29+ reports `RELATIVE_PATH`
+ * ("Music/Artist/..."), while API 26-28 reports an absolute `DATA` path
+ * ("/storage/emulated/0/Music/Artist/..."). Both must work with the default "Music/" prefix.
+ */
+internal fun matchesFolderFilter(
+    path: String,
+    folderPrefix: String?,
+    isRelativePath: Boolean,
+): Boolean {
+    if (folderPrefix.isNullOrBlank()) return true
+    if (path.isBlank()) return false
+    val normalizedPrefix = folderPrefix.trim().replace('\\', '/').trim('/')
+    if (normalizedPrefix.isEmpty()) return true
+    val normalizedPath = path.trim().replace('\\', '/')
+    return if (isRelativePath) {
+        val relative = normalizedPath.trimStart('/')
+        relative == normalizedPrefix || relative.startsWith("$normalizedPrefix/")
+    } else {
+        normalizedPath.contains("/$normalizedPrefix/") || normalizedPath.endsWith("/$normalizedPrefix")
     }
 }

@@ -84,22 +84,4 @@ class MusicSourcesViewModel @Inject constructor(
         }
     }
 
-    fun statusLabel(source: SourceRow): StatusLabel = when (source.status.availability) {
-        SourceAvailability.NOT_CONFIGURED -> StatusLabel.NOT_CONFIGURED
-        SourceAvailability.CONNECTING -> StatusLabel.CONNECTING
-        SourceAvailability.OFFLINE -> StatusLabel.OFFLINE
-        SourceAvailability.ONLINE -> if (source.status.trackCount != null) {
-            StatusLabel.ONLINE_COUNT
-        } else {
-            StatusLabel.ONLINE
-        }
-    }
-
-    enum class StatusLabel {
-        NOT_CONFIGURED,
-        CONNECTING,
-        OFFLINE,
-        ONLINE,
-        ONLINE_COUNT,
-    }
 }

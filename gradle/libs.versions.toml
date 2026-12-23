@@ -18,7 +18,6 @@ media3 = "1.6.1"
 camerax = "1.4.2"
 zxing = "3.5.3"
 okhttp = "4.12.0"
-coil = "3.1.0"
 
 coroutines = "1.10.1"
 serializationJson = "1.8.1"
@@ -75,10 +74,6 @@ androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", 
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
-
-# Coil 3 Image Loading
-coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
-coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 
 # Networking
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }

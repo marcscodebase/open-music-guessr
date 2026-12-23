@@ -94,12 +94,10 @@ fun PlayerScreen(
         )
     }
 
-    DisposableEffect(state.phase) {
-        if (state.phase == PlayerPhase.WAITING_FOR_FLIP) {
-            flipDetector.start()
-        } else {
-            flipDetector.stop()
-        }
+    DisposableEffect(state.phase, state.pauseOnFlipUp) {
+        val shouldListen = state.phase == PlayerPhase.WAITING_FOR_FLIP ||
+            (state.phase == PlayerPhase.PLAYING && state.pauseOnFlipUp)
+        if (shouldListen) flipDetector.start() else flipDetector.stop()
         onDispose { flipDetector.stop() }
     }
 

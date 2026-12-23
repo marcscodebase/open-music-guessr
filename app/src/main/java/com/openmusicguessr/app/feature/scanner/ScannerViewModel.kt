@@ -199,11 +199,18 @@ class ScannerViewModel @Inject constructor(
         busy = true
         _uiState.value = ScannerUiState.Resolving(cardNumber = overrideCardNumber)
         viewModelScope.launch {
-            val result = resolver.resolve(
-                rawQr = raw,
-                overrideSku = overrideSku,
-                overrideCardNumber = overrideCardNumber,
-            )
+            val result = runCatching {
+                resolver.resolve(
+                    rawQr = raw,
+                    overrideSku = overrideSku,
+                    overrideCardNumber = overrideCardNumber,
+                )
+            }.getOrElse { error ->
+                HitsterResolveResult.Failure(
+                    reason = ResolveFailureReason.ERROR,
+                    detail = error.message,
+                )
+            }
             busy = false
             when (result) {
                 is HitsterResolveResult.Success -> {

@@ -75,7 +75,7 @@ Builds and releases are automated via GitHub Actions:
 
 Hitster card mappings are based on [songseeker-hitster-playlists](https://github.com/andygruber/songseeker-hitster-playlists) by Andreas Gruber, licensed under the MIT License. The bundled notice is stored in `app/src/main/assets/hitster_mappings/LICENSE_songseeker_MIT.txt`.
 
-WireGuard is provided by `wireguard-go`; QR decoding by ZXing; playback by AndroidX Media3; camera by CameraX; networking by OkHttp; image loading by Coil.
+WireGuard is provided by `wireguard-go`; QR decoding by ZXing; playback by AndroidX Media3; camera by CameraX; networking by OkHttp;.
 
 ## License
 

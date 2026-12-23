@@ -222,7 +222,6 @@
     <string name="player_paused">Paused</string>
     <string name="player_finished">Clip finished</string>
     <string name="player_reveal">Reveal solution</string>
-    <string name="player_reveal_hold_hint">Press and hold for one second</string>
     <string name="player_reveal_confirm_title">Reveal the solution?</string>
     <string name="player_reveal_confirm_body">This shows title, artist and year for everyone at the table.</string>
     <string name="player_reveal_confirm">Reveal</string>
@@ -300,6 +299,7 @@
     <string name="wireguard_paste_title">Paste WireGuard configuration</string>
     <string name="wireguard_paste_hint">[Interface]\nPrivateKey = …</string>
     <string name="wireguard_import">Import</string>
+    <string name="wireguard_default_profile_name">Home Network</string>
     <string name="wireguard_profile">Profile</string>
     <string name="wireguard_interface">Interface address</string>
     <string name="wireguard_endpoint">Endpoint</string>
@@ -321,6 +321,16 @@
     <string name="wireguard_delete_body">The imported config and keys will be removed from this device.</string>
     <string name="wireguard_no_profile">No profile imported yet</string>
     <string name="wireguard_native_unavailable">The embedded WireGuard engine is not available for this device ABI. All other features keep working.</string>
+    <string name="wireguard_test_no_config">No WireGuard profile imported.</string>
+    <string name="wireguard_test_native_unavailable">The embedded WireGuard engine is unavailable on this device.</string>
+    <string name="wireguard_test_no_network">The device has no network connection.</string>
+    <string name="wireguard_test_start_failed">The WireGuard tunnel could not be started.</string>
+    <string name="wireguard_test_reached">Reached %1$s:%2$d through the tunnel (%3$s ms).</string>
+    <string name="wireguard_test_dial_failed">Tunnel active, but %1$s:%2$d is unreachable (%3$s ms).</string>
+    <string name="wireguard_test_active">WireGuard tunnel active (%1$s ms).</string>
+    <string name="wireguard_test_no_handshake">No handshake with %1$s yet. Check the UDP port and peer keys.</string>
+    <string name="wireguard_error_resolve_failed">Could not resolve the WireGuard host %1$s.</string>
+    <string name="wireguard_error_start_failed">The embedded WireGuard tunnel could not be started.</string>
     <string name="wireguard_import_empty">The selected file is empty.</string>
     <string name="wireguard_profile_required">Import a WireGuard profile before enabling the tunnel.</string>
     <string name="wireguard_error_empty">The configuration is empty.</string>
@@ -336,8 +346,6 @@
     <string name="wireguard_error_invalid_allowed_ips">An AllowedIPs entry is invalid.</string>
     <string name="wireguard_import_success">Profile imported</string>
     <string name="wireguard_import_failure">Import failed: %1$s</string>
-    <string name="wireguard_test_success">%1$s</string>
-    <string name="wireguard_test_failure">%1$s</string>
     <string name="wireguard_handshake_never">Never</string>
     <string name="wireguard_seconds_ago">%1$d s ago</string>
     <string name="wireguard_traffic_format">↓ %1$s · ↑ %2$s</string>
@@ -387,7 +395,7 @@
     <string name="about_license">Licence</string>
     <string name="about_license_value">GNU General Public License v3.0</string>
     <string name="about_attribution">Credits</string>
-    <string name="about_attribution_body">Hitster card mappings: songseeker-hitster-playlists by Andreas Gruber (MIT). WireGuard: wireguard-go. QR decoding: ZXing. Playback: AndroidX Media3. Camera: CameraX. Networking: OkHttp. Images: Coil. Translations and app: the Open Music Guessr contributors.</string>
+    <string name="about_attribution_body">Hitster card mappings: songseeker-hitster-playlists by Andreas Gruber (MIT). WireGuard: wireguard-go. QR decoding: ZXing. Playback: AndroidX Media3. Camera: CameraX. Networking: OkHttp. Translations and app: the Open Music Guessr contributors.</string>
     <string name="about_source_code">Source code</string>
     <string name="about_mit_credit">MIT License — Copyright 2024 Andreas Gruber</string>
 

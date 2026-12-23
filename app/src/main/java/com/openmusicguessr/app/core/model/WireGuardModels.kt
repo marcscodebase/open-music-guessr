@@ -59,14 +59,16 @@ data class WireGuardRuntimeStatus(
     val txBytes: Long = 0L,
     val lastHandshakeEpochSec: Long = 0L,
     val activeEndpoint: String? = null,
-    val errorMessage: String? = null,
+    val errorMessageRes: Int? = null,
+    val errorMessageArgs: List<String> = emptyList(),
 )
 
 data class WireGuardConnectionTestResult(
     val success: Boolean,
     val viaTunnel: Boolean,
     val latencyMs: Long? = null,
-    val message: String,
+    val messageRes: Int,
+    val messageArgs: List<String> = emptyList(),
 )
 
 /** Target used by AUTO mode to decide whether the media server is reachable directly. */

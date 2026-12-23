@@ -225,9 +225,12 @@ fun WireGuardScreen(
                             value = it,
                         )
                     }
-                    state.status.errorMessage?.let {
+                    state.status.errorMessageRes?.let { messageRes ->
                         Text(
-                            text = it,
+                            text = stringResource(
+                                messageRes,
+                                *state.status.errorMessageArgs.toTypedArray(),
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
                         )
@@ -288,13 +291,13 @@ fun WireGuardScreen(
                     )
 
                     is WireGuardMessage.TestSuccess -> stringResource(
-                        R.string.wireguard_test_success,
-                        message.text,
+                        message.messageRes,
+                        *message.args.toTypedArray(),
                     )
 
                     is WireGuardMessage.TestFailure -> stringResource(
-                        R.string.wireguard_test_failure,
-                        message.text,
+                        message.messageRes,
+                        *message.args.toTypedArray(),
                     )
                 }
                 Text(

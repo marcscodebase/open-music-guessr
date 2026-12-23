@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.openmusicguessr.app.R
 import com.openmusicguessr.app.core.datastore.UserPreferencesStore
 import com.openmusicguessr.app.core.datastore.WireGuardConfigStore
 import com.openmusicguessr.app.core.model.WireGuardConnectionTestResult
@@ -34,8 +35,8 @@ sealed interface WireGuardMessage {
         val reason: com.openmusicguessr.app.core.network.wireguard.WireGuardParseError?,
         val detail: String?,
     ) : WireGuardMessage
-    data class TestSuccess(val text: String) : WireGuardMessage
-    data class TestFailure(val text: String) : WireGuardMessage
+    data class TestSuccess(val messageRes: Int, val args: List<String>) : WireGuardMessage
+    data class TestFailure(val messageRes: Int, val args: List<String>) : WireGuardMessage
 }
 
 data class WireGuardUiState(
@@ -96,10 +97,11 @@ class WireGuardViewModel @Inject constructor(
         }
     }
 
-    fun importConfig(raw: String, profileName: String = "Home Network") {
+    fun importConfig(raw: String, profileName: String? = null) {
         viewModelScope.launch {
             busyState.value = true
-            when (val parsed = WireGuardConfigParser.parse(raw, profileName)) {
+            val resolvedName = profileName ?: context.getString(R.string.wireguard_default_profile_name)
+            when (val parsed = WireGuardConfigParser.parse(raw, resolvedName)) {
                 is WireGuardParseResult.Failure -> {
                     messageState.value = WireGuardMessage.ImportFailure(parsed.reason, parsed.message)
                 }
@@ -141,9 +143,9 @@ class WireGuardViewModel @Inject constructor(
                 tunnelManager.currentTargetServerUrl(),
             )
             messageState.value = if (result.success) {
-                WireGuardMessage.TestSuccess(result.message)
+                WireGuardMessage.TestSuccess(result.messageRes, result.messageArgs)
             } else {
-                WireGuardMessage.TestFailure(result.message)
+                WireGuardMessage.TestFailure(result.messageRes, result.messageArgs)
             }
             busyState.value = false
         }

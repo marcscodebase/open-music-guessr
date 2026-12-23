@@ -147,10 +147,6 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.zxing.core)
 
-    // Coil 3
-    implementation(libs.coil.compose)
-    implementation(libs.coil.network.okhttp)
-
     // Networking
     implementation(libs.okhttp)
 

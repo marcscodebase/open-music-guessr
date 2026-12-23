@@ -3,6 +3,7 @@ package com.openmusicguessr.app.feature.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.openmusicguessr.app.core.audio.PlayerEngine
+import com.openmusicguessr.app.core.common.ErrorSanitizer
 import com.openmusicguessr.app.core.audio.PreviewEngine
 import com.openmusicguessr.app.core.database.CardTrackOverrideEntity
 import com.openmusicguessr.app.core.database.PlayHistoryDao
@@ -78,6 +79,7 @@ data class PlayerUiState(
     val sensorFallback: Boolean = false,
     val keepScreenOn: Boolean = true,
     val hapticsEnabled: Boolean = true,
+    val pauseOnFlipUp: Boolean = false,
     val errorKind: PlayerErrorKind? = null,
     val errorDetail: String? = null,
     val candidates: List<ScoredTrack> = emptyList(),
@@ -140,7 +142,7 @@ class PlayerViewModel @Inject constructor(
                     clipRemainingMs = remaining,
                     isBuffering = snapshot.isBuffering,
                     errorKind = if (snapshot.error != null) PlayerErrorKind.PLAYBACK else current.errorKind,
-                    errorDetail = snapshot.error ?: current.errorDetail,
+                    errorDetail = ErrorSanitizer.sanitize(snapshot.error) ?: current.errorDetail,
                 )
             }
         }
@@ -163,6 +165,7 @@ class PlayerViewModel @Inject constructor(
                 sensorFallback = !hasMotionSensor,
                 keepScreenOn = preferences.keepScreenOn,
                 hapticsEnabled = preferences.hapticsEnabled,
+                pauseOnFlipUp = preferences.pauseOnFlipUp,
             )
             introSkipMs = preferences.introSkipSeconds * 1000L
             clipMs = preferences.durationMode.clipDurationMs
@@ -231,7 +234,7 @@ class PlayerViewModel @Inject constructor(
             lastError = result.error ?: lastError
         }
         source = firstUsableSource
-        _uiState.update { it.copy(errorDetail = lastError) }
+        _uiState.update { it.copy(errorDetail = ErrorSanitizer.sanitize(lastError)) }
         return null
     }
 
@@ -249,7 +252,7 @@ class PlayerViewModel @Inject constructor(
                     it.copy(
                         phase = PlayerPhase.ERROR,
                         errorKind = PlayerErrorKind.PLAYBACK,
-                        errorDetail = error.message,
+                        errorDetail = ErrorSanitizer.sanitize(error.message),
                     )
                 }
                 return
