@@ -63,6 +63,7 @@ class PlayerViewModelTest {
         var revealedTitle: String? = null
         var clipDuration: Long? = null
         var stopped = false
+        var playCalls = 0
 
         override fun prepare(uri: String, headers: Map<String, String>, startPositionMs: Long) {
             lastHeaders = headers
@@ -70,6 +71,7 @@ class PlayerViewModelTest {
         }
 
         override fun play() {
+            playCalls++
             state.update { it.copy(isPlaying = true, isPrepared = true) }
         }
 
@@ -270,10 +272,13 @@ class PlayerViewModelTest {
         viewModel.start("raw", "aaaa0039", "00001", hasMotionSensor = true)
         advanceUntilIdle()
         assertEquals(PlayerPhase.WAITING_FOR_FLIP, viewModel.uiState.value.phase)
+        assertFalse(playerEngine.snapshot.value.isPlaying)
+        assertEquals(0, playerEngine.playCalls)
 
         viewModel.onFaceDown()
         advanceUntilIdle()
         assertEquals(PlayerPhase.PLAYING, viewModel.uiState.value.phase)
+        assertEquals(1, playerEngine.playCalls)
         viewModel.stop()
     }
 

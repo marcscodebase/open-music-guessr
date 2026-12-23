@@ -179,6 +179,9 @@ class HitsterAudioPlayer @Inject constructor(
         revealedArtwork = null
         revealedMetadata = null
         player.volume = 1f
+        // ExoPlayer keeps playWhenReady across stop()/setMediaItem(). Always arm a new item in a
+        // paused state so trigger modes (e.g. flip-to-play) decide when playback actually starts.
+        player.playWhenReady = false
         okHttpDataSourceFactory.setDefaultRequestProperties(headers)
         val metadata = MediaMetadata.Builder()
             .setTitle(context.getString(R.string.session_hidden_title))
@@ -214,6 +217,7 @@ class HitsterAudioPlayer @Inject constructor(
         clipJob?.cancel()
         clipJob = null
         player.volume = 1f
+        player.playWhenReady = false
         player.stop()
         player.clearMediaItems()
         okHttpDataSourceFactory.setDefaultRequestProperties(emptyMap())
